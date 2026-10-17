@@ -22,7 +22,7 @@ glyph_hash() {
   if command -v sha256sum >/dev/null; then sha256sum "$1" | cut -d ' ' -f 1
   else shasum -a 256 "$1" | cut -d ' ' -f 1; fi
 }
-echo 'Installing web tools inside this project only. Internet required; no Arduino tools or administrator access.'
+echo 'Installing project-local tools. Internet required; no Arduino tools or administrator access.'
 if [[ ! -f "$glyph_archive" ]] || [[ "$(glyph_hash "$glyph_archive")" != "$glyph_sha" ]]; then
   curl --fail --location --retry 3 --connect-timeout 30 --speed-limit 1024 --speed-time 120 \
     --output "$glyph_archive.part" "https://github.com/astral-sh/uv/releases/download/0.12.22/uv-$glyph_target.tar.gz"

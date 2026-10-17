@@ -4,7 +4,7 @@
 
 **One microphone kit. Three ways to use your voice.** This repository contains
 three separate projects—not three installation steps. Pick the one you want:
-an Android transcription app, a self-hosted browser app, or a Fedora desktop
+an Android transcription app, a self-hosted browser app, or a cross-platform desktop
 dictation tool that inserts your words into another application's text field.
 
 All three receive audio from a **PCB Cupid GLYPH C6 + I²S microphone** over local
@@ -17,13 +17,14 @@ None uses the phone or laptop microphone.
 | --- | --- | --- | --- |
 | [GLYPH VOICE app](#glyph-voice-app) | Live transcription, saved conversations and optional summaries on Android | On the Android phone; model bundled in the APK | [`app/`](app/), [`core/`](core/) |
 | [GLYPH VOICE web](#glyph-voice-web) | Transcription and optional summaries in a desktop/phone browser | On your own computer running the Python server—not inside the browser | [`web/`](web/), [`server/`](server/), [`installation/`](installation/) |
-| [GLYPH WHISPER](#glyph-whisper) | A small desktop overlay: dictate, optionally polish a prompt, insert it at the cursor | On the Fedora GNOME computer, directly from the board | [`GLYPHWHISPER/`](GLYPHWHISPER/) |
+| [GLYPH WHISPER](#glyph-whisper) | A small desktop overlay: dictate, optionally polish a prompt, insert it at the cursor | On your Windows, macOS or Linux computer, directly from the board | [`GLYPHWHISPER/`](GLYPHWHISPER/) |
 
 **Use only one receiver per board at a time.** Disconnect the Android app before
 connecting web or Whisper. Their histories and settings are separate; they do not
 sync. Android supports a foreground background service, subject to phone power
-restrictions. Web requires a visible page and awake computer. Whisper is currently
-Fedora GNOME-first—not a Windows/macOS desktop release or an iPhone app.
+restrictions. Web requires a visible page and awake computer. Whisper is a desktop
+app—not an iPhone/Android keyboard. Its insertion permissions vary by OS;
+see the [desktop platform table](GLYPHWHISPER/README.md#platform-support).
 
 [Hardware and firmware](#shared-hardware-and-firmware) · [Model files](#where-the-model-lives)
 · [Folder map](#repository-map) · [Checks and limitations](#checks-and-limitations)
@@ -146,7 +147,7 @@ Do not disable browser security or expose the service with public port forwardin
 
 ## GLYPH WHISPER
 
-**Native Python/GTK desktop dictation for Fedora GNOME.** Use this when you want
+**Native Python desktop dictation for Windows, macOS and Linux.** Use this when you want
 to think aloud, turn speech into a prompt, and insert it into the text field you
 are already using—an editor, browser, or terminal application.
 
@@ -157,7 +158,7 @@ The name is Glyph Whisper; the speech model is still **Parakeet**, not OpenAI Wh
 
 ### Prepare and launch
 
-From the repository root on Fedora GNOME:
+From the repository root on **Linux or macOS**:
 
 ```sh
 bash GLYPHWHISPER/install.sh
@@ -165,10 +166,19 @@ bash GLYPHWHISPER/start.sh --doctor
 bash GLYPHWHISPER/start.sh
 ```
 
-The installer reuses a compatible existing project speech runtime or creates
-`GLYPHWHISPER/.venv`. It does not download the speech model. Missing Fedora GTK/portal
-packages are reported with the required package-manager command; it does not
-silently install system packages. See [desktop installation](GLYPHWHISPER/README.md#new-fedora-installation).
+On **Windows**, run:
+
+```bat
+GLYPHWHISPER\install.cmd
+GLYPHWHISPER\start.cmd
+```
+
+The installer supplies private Python/Qt/speech dependencies in `GLYPHWHISPER/.venv`
+and downloads the verified Parakeet model once if missing. Existing verified model
+files are shared with web, not duplicated. Pass `--skip-model` to choose your own
+extracted model later. No Node, Arduino or Android tools are installed for Whisper.
+macOS also has `install-macos.command` and `start-macos.command` launchers.
+See [platform setup and permissions](GLYPHWHISPER/README.md#install-and-start).
 
 Already prepared this checkout? Just use **`bash GLYPHWHISPER/start.sh`**.
 If you used the old folder name, update your launcher/shortcut and quit the old
@@ -180,7 +190,8 @@ running app before starting this one. Saved settings/history move with the folde
 2. Under **Settings**, check the detected local model folder. Use the extracted
    streaming model described in [Model files](#where-the-model-lives).
 3. Leave **Insert at cursor when finished** enabled and click **Connect**.
-   Approve Fedora's keyboard/clipboard permission prompt. Wait for **Ready**;
+   Complete any OS insertion permission prompt (Accessibility on macOS,
+   keyboard/clipboard portal on GNOME). Wait for **Ready**;
    the setup window tucks away.
 4. Click your destination text field and leave it focused. Click **BOOT** and
    speak. The small bottom overlay shows your words without requesting focus.
@@ -189,8 +200,8 @@ running app before starting this one. Saved settings/history move with the folde
 6. Review the result before sending. If insertion is unavailable, use **Copy**.
 
 The overlay only has text, status, Copy and Settings—no Start/Stop controls.
-Choose **Settings → Paste shortcut → Ctrl+Shift+V** for terminals, or **Ctrl+V**
-for most browser/editor fields; reconnect to apply settings. Settings also contains
+Choose **Settings → Paste shortcut → Ctrl+Shift+V** for Linux/Windows terminals,
+or **Ctrl+V** for most browser/editor fields; macOS uses **Cmd+V**. Reconnect to apply settings. Settings also contains
 History, Disconnect and Quit. Running the start command again reopens the existing
 window, rather than loading another model.
 
@@ -246,7 +257,7 @@ The large model weights are **not on GitHub in the source tree**.
 | --- | --- |
 | Android | APK bundles it; extracted locally on the phone. Source builders run `python3 tools/fetch_assets.py`. |
 | Web | One-time installer downloads it to the computer; start-web reuses the selected local collection. |
-| Glyph Whisper | Reuses the existing extracted model, or choose its folder in Settings. Its desktop installer does not download weights. |
+| Glyph Whisper | Installer downloads/reuses the shared verified model, or pass `--skip-model` and choose an existing extracted folder in Settings. |
 
 Default web-installer location, also detected by Whisper:
 
@@ -282,7 +293,7 @@ non-streaming export. Initial downloads require internet; later local STT does n
 | [`server/`](server/) | Web local-model backend, optional board bridge and summary relay |
 | [`installation/`](installation/) | Web installers for Linux, Windows and macOS |
 | `start-web.sh`, `start-web.cmd`, `start.sh` | Web launchers at repository root |
-| [`GLYPHWHISPER/`](GLYPHWHISPER/) | Fedora desktop source, its own installer/launcher, tests and guide |
+| [`GLYPHWHISPER/`](GLYPHWHISPER/) | Windows/macOS/Linux desktop source, OS installers/launchers, tests and guide |
 | [`firmware/`](firmware/) | Shared GLYPH C6 firmware and build/connection instructions |
 | [`hardware/`](hardware/) + [`kit/`](kit/) | Wiring diagram, hardware and participant guides |
 | [`tools/`](tools/) | Model retrieval, release/build scripts, simulator and diagnostics |

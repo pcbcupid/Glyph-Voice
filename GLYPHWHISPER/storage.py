@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import tempfile
 import time
+import sys
 
 ROOT = Path(__file__).resolve().parent
 STATE = ROOT / ".state"
@@ -46,7 +47,7 @@ def load_settings():
     if not isinstance(saved, dict):
         saved = {}
     return {"board": "", "model_dir": discover_model(), "polisher": "cleanup",
-            "llm_model": "", "auto_insert": True, "shortcut": "ctrl-v",
+            "llm_model": "", "auto_insert": True, "shortcut": "cmd-v" if sys.platform == "darwin" else "ctrl-v",
             **{k: v for k, v in saved.items() if k in SAFE_KEYS}}
 
 

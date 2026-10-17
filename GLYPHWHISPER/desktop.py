@@ -1,4 +1,4 @@
-"""Fedora keyboard permission via XDG portal. No root, screen capture or keylogger."""
+"""Linux keyboard permission via XDG portal. No root, screen capture or keylogger."""
 import secrets
 
 import gi
@@ -46,7 +46,7 @@ class KeyboardPortal:
             self.pending = False
             self.changed(False, "Desktop permission service unavailable. Copy still works.")
             return
-        self.changed(False, "Approve keyboard control in Fedora's permission dialog.")
+        self.changed(False, "Approve keyboard/clipboard access in your desktop's permission dialog.")
         self._request("CreateSession", (), {"session_handle_token": GLib.Variant("s", "vta" + secrets.token_hex(8))},
                       lambda result: self._created(result, parent))
 

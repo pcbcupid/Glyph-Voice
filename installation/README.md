@@ -2,8 +2,10 @@
 
 These installers are for [GLYPH VOICE web](../README.md#glyph-voice-web), not all
 three projects. For the APK use [Android instructions](../README.md#glyph-voice-app).
-For Fedora desktop dictation use [GLYPH WHISPER](../GLYPHWHISPER/README.md) and
-`bash GLYPHWHISPER/install.sh`. That app can reuse the model/runtime installed here.
+For Windows/macOS/Linux desktop dictation use [GLYPH WHISPER](../GLYPHWHISPER/README.md):
+`GLYPHWHISPER\install.cmd` on Windows, or `bash GLYPHWHISPER/install.sh` on Linux/macOS.
+That installer reuses this verified Python/model bootstrap but skips Node and the
+web build. The default commands in this directory still install the web project.
 
 No Arduino IDE, Android Studio, Git, global Python or global Node is required.
 Download the project ZIP from your instructor or [GitHub → Code → Download ZIP](https://github.com/pcbcupid/Glyph-Voice).

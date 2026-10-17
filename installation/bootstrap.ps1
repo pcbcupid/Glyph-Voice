@@ -10,7 +10,7 @@ try {
     New-Item -ItemType Directory -Force -Path $glyphBoot | Out-Null
     $glyphArchive = Join-Path $glyphBoot 'uv-x86_64-pc-windows-msvc.zip'
     $glyphSha = 'ea1397797a0ca15f63516dd0f49c2dde9776db9be5861cab152ebe8ad199894d'
-    Write-Host 'Installing web tools inside this project only. Internet required; no Arduino or administrator access.'
+    Write-Host 'Installing project-local tools. Internet required; no Arduino or administrator access.'
     if (!(Test-Path -LiteralPath $glyphArchive) -or (Get-FileHash -LiteralPath $glyphArchive -Algorithm SHA256).Hash.ToLowerInvariant() -ne $glyphSha) {
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
         $ProgressPreference = 'SilentlyContinue'

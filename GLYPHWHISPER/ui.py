@@ -233,7 +233,7 @@ class App(Gtk.Application):
         self.auto = Gtk.CheckButton(label="Insert at cursor when finished")
         self.auto.set_active(self.config.get("auto_insert", True))
         root.pack_start(self.auto, False, False, 0)
-        self.permission = label("Connect will ask Fedora to allow text insertion.", "muted")
+        self.permission = label("Connect will ask your desktop to allow text insertion.", "muted")
         root.pack_start(self.permission, False, False, 0)
         self.permission_button = button("Enable insertion", self.enable_permission)
         self.permission_button.set_no_show_all(True)
@@ -588,7 +588,7 @@ def main():
     parser.add_argument("--smoke-test", metavar="PNG")
     args = parser.parse_args()
     if not Gdk.Display.get_default():
-        raise SystemExit("No graphical display. Launch from your Fedora desktop, not sudo/SSH.")
+        raise SystemExit("No graphical display. Launch from your Linux desktop, not sudo/SSH.")
     app = App(args.worker_python, args.smoke_test)
     return app.run(["glyph-whisper"])
 

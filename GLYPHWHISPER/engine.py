@@ -17,8 +17,13 @@ def model_files(folder):
 
 def native_worker(pipe, files, threads):
     try:
-        import resource
-        resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+        # Windows has no resource module. This is a Unix privacy precaution,
+        # not a prerequisite for running the speech model.
+        try:
+            import resource
+            resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+        except ImportError:
+            pass
         import numpy as np
         import sherpa_onnx
         model = sherpa_onnx.OnlineRecognizer.from_transducer(

@@ -1,7 +1,9 @@
 """Direct Glyph connection with bounded intake, isolated STT and cancellable polish."""
 import asyncio
 import json
+import os
 import sys
+import threading
 import time
 
 from aiohttp import ClientSession, ClientTimeout, WSMsgType
@@ -218,18 +220,87 @@ class Controller:
             self.engine.close()
 
 
+async def command_lines(source):
+    """Portable stdin bridge: Windows asyncio cannot connect_read_pipe to stdin.
+
+    A bounded daemon reader does not hold up shutdown while waiting for input.
+    No executor thread is left blocking asyncio.run()'s executor shutdown.
+    """
+    loop = asyncio.get_running_loop()
+    queue = asyncio.Queue(maxsize=8)
+    stopped = threading.Event()
+    buffered = bytearray()
+
+    def readline():
+        if source is not sys.stdin:
+            return source.readline(131073)
+        # Do not leave a daemon holding Python's buffered stdin lock at exit:
+        # GTK can send quit while keeping the write side of its pipe open.
+        while True:
+            newline = buffered.find(b"\n")
+            if newline >= 0:
+                if newline > 131072:
+                    return ""
+                line = bytes(buffered[:newline + 1])
+                del buffered[:newline + 1]
+                return line.decode("utf-8")
+            if len(buffered) > 131072:
+                return ""
+            chunk = os.read(source.fileno(), 8192)
+            if not chunk:
+                return ""
+            buffered.extend(chunk)
+
+    def read():
+        from concurrent.futures import TimeoutError as FutureTimeout
+        while not stopped.is_set():
+            try:
+                line = readline()
+            except (OSError, ValueError):
+                line = ""
+            if len(line) > 131072:
+                line = ""  # Reject an oversized control message; never log it.
+            if stopped.is_set():
+                return
+            put = queue.put(line)
+            try:
+                pending = asyncio.run_coroutine_threadsafe(put, loop)
+            except RuntimeError:
+                put.close()
+                return
+            while not stopped.is_set():
+                try:
+                    pending.result(timeout=.1)
+                    break
+                except FutureTimeout:
+                    continue
+                except Exception:
+                    return
+            if stopped.is_set():
+                pending.cancel()
+            if not line:
+                return
+
+    threading.Thread(target=read, name="glyph-commands", daemon=True).start()
+    try:
+        while line := await queue.get():
+            yield line
+    finally:
+        stopped.set()
+
+
 async def serve():
     def emit(event):
-        # Private pipe to GTK, never HTTP and never a transcript log file.
+        # Private pipe to the desktop UI, never HTTP or a transcript log file.
         print(json.dumps(event, ensure_ascii=True), flush=True)
-    reader = asyncio.StreamReader(limit=131072)
-    protocol = asyncio.StreamReaderProtocol(reader)
-    transport, _ = await asyncio.get_running_loop().connect_read_pipe(lambda: protocol, sys.stdin)
     controller = task = None
+    lines = command_lines(sys.stdin)
     try:
-        while line := await reader.readline():
+        async for line in lines:
             try:
                 command = json.loads(line)
+                if not isinstance(command, dict):
+                    raise ValueError("Expected command object")
                 action = command.get("action")
                 if action in ("connect", "disconnect", "quit"):
                     if task:
@@ -250,7 +321,7 @@ async def serve():
             except (ValueError, KeyError, TypeError):
                 emit({"kind": "error", "message": "Invalid settings. Check the board IP and model folder."})
     finally:
-        transport.close()
+        await lines.aclose()
         if task:
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)

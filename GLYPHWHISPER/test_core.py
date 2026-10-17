@@ -134,7 +134,8 @@ class StorageTests(unittest.TestCase):
             path = Path(folder) / "settings.json"
             self.assertNotIn("do-not-save", path.read_text())
             self.assertNotIn("cloud_consent", path.read_text())
-            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            if os.name != "nt":  # Windows protects these using the user-folder ACL.
+                self.assertEqual(path.stat().st_mode & 0o777, 0o600)
 
     def test_history_bound_and_original_preserved(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(storage, "STATE", Path(folder)):

@@ -6,6 +6,35 @@ on:
 permissions:
   contents: read
 jobs:
+  glyph-whisper:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    env:
+      QT_QPA_PLATFORM: offscreen
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Linux Qt shared libraries (offscreen tests)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libopengl0 libxkbcommon0
+      - name: Install portable desktop dependencies
+        run: python -m pip install --only-binary=:all: -r GLYPHWHISPER/requirements-desktop.txt
+      - name: Worker, native adapter fakes, Qt policy and installer regression tests
+        run: python -m unittest GLYPHWHISPER.test_core GLYPHWHISPER.test_portable GLYPHWHISPER.test_qt -v
+      - name: Check launcher without recording or desktop permission
+        run: python GLYPHWHISPER/launcher.py --ui qt --doctor
+      - name: Render only the offscreen test overlay
+        run: python GLYPHWHISPER/launcher.py --ui qt --smoke-test glyph-whisper-preview.png
+      - name: Check Unix launchers
+        if: runner.os != 'Windows'
+        run: bash -n GLYPHWHISPER/install.sh GLYPHWHISPER/start.sh GLYPHWHISPER/install-macos.command GLYPHWHISPER/start-macos.command
   installer:
     strategy:
       matrix:

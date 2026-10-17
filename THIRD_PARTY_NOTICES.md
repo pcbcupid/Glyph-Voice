@@ -24,6 +24,15 @@ the app. Sample speech is not embedded in the main application.
 | uv, web installer bootstrap | 0.12.22 | [MIT or Apache-2.0](https://github.com/astral-sh/uv) |
 | Managed CPython, web installer | 3.13 (uv-managed python-build-standalone) | [PSF and bundled notices](https://github.com/astral-sh/python-build-standalone) |
 | Node.js / npm, web installer | 24.21.0 / bundled npm | [Node MIT and bundled third-party notices](https://github.com/nodejs/node/blob/main/LICENSE) |
+| PySide6 Essentials / Qt, Glyph Whisper desktop | 6.10.3 | [LGPL-3.0 / GPL / commercial options and bundled notices](https://doc.qt.io/qtforpython-6/licenses.html) |
+| Python Xlib, Glyph Whisper on X11 | 0.33 | [LGPL-2.1-or-later](https://github.com/python-xlib/python-xlib) |
+| PyObjC Quartz / ApplicationServices / Cocoa, Glyph Whisper on macOS | 11.1 | [MIT](https://github.com/ronaldoussoren/pyobjc/blob/main/LICENSE.txt) |
+
+Glyph Whisper's Qt libraries remain dynamically loaded from its private Python
+environment. Keep their licenses, notices and applicable source/relinking rights
+when distributing a desktop bundle; this repository currently supplies source
+launchers, not a signed standalone EXE/DMG. Linux's optional GTK/GObject/desktop
+portal components come from the OS, with their respective upstream licenses.
 
 The web installer downloads runtimes into `.tools/`; they are not part of the
 Android APK or tracked source. Retain the license files within their official

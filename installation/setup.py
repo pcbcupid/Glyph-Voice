@@ -193,6 +193,7 @@ def main():
     parser = argparse.ArgumentParser(description='Install the Glyph Voice web app; no Arduino or Android tools')
     parser.add_argument('--models-dir', type=Path, help='Use your existing extracted model collection; do not download a model')
     parser.add_argument('--skip-model', action='store_true', help='Install software only; configure an extracted model collection before launching')
+    parser.add_argument('--glyph-whisper', action='store_true', help='Install only the Glyph Whisper desktop app; no Node/web build')
     args = parser.parse_args()
     if args.models_dir and args.skip_model:
         parser.error('Choose either --models-dir or --skip-model.')
@@ -200,6 +201,10 @@ def main():
         parser.error('--models-dir must be an existing directory containing extracted model folders.')
     if sys.version_info < (3, 12):
         raise ValueError('Run the OS installer; it supplies Python 3.13 automatically.')
+    if args.glyph_whisper:
+        from GLYPHWHISPER.setup import install
+        install(skip_model=args.skip_model, models_dir=args.models_dir)
+        return
     print('Preparing Glyph Voice. No server starts until you run start-web.', flush=True)
     install_node()
     launcher.python_environment()

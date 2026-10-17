@@ -1,0 +1,5 @@
+-r requirements.txt
+PySide6-Essentials==6.10.3
+python-xlib==0.33; sys_platform == "linux"
+pyobjc-framework-Quartz==11.1; sys_platform == "darwin"
+pyobjc-framework-ApplicationServices==11.1; sys_platform == "darwin"

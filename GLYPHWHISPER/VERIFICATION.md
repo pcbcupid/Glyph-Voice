@@ -1,5 +1,46 @@
 # Verification
 
+## 2026-10-17 — portable desktop frontends and installers
+
+Implemented Windows/macOS/Linux launchers, a Qt frontend with native Windows,
+macOS and X11 insertion adapters, and a portable bounded stdin transport for the
+speech controller. GNOME still selects its existing GTK/portal frontend by default.
+The Windows worker no longer imports Unix-only `resource` unconditionally.
+
+Verified **on Fedora**, not on Windows/macOS hardware:
+
+- Combined core/portable/Qt/installer suite: **79 discovered, 77 passed, 2 skipped**
+  (OS-native Windows/Mac API import test and optional real-model test).
+- Existing isolated GTK portal/UI suite: **17 passed**. No real desktop permission,
+  clipboard ownership, key events or cross-app insertion was exercised.
+- Separate **actual Parakeet fixture + silence test passed** in the new desktop
+  environment: load/warm-up 6.65 s; 11.00 s audio → final 22-word prompt in 12.45 s.
+  This is one local CPU measurement, not a latency guarantee for other computers.
+- `bash GLYPHWHISPER/install.sh --skip-model` passed using the existing managed
+  Python bootstrap and the new private `.venv`. Existing models were detected;
+  no model was downloaded, no settings/history changed, and no web build ran.
+- Both `--doctor` frontends passed. Qt rendered its own offscreen overlay/settings
+  preview, with no-focus flag set and advanced settings collapsed. The CLI smoke
+  test also verifies clean shutdown (it caught and fixed a close-to-hide/quit bug).
+- Worker shutdown is also tested with the GUI's stdin pipe still open; a raw,
+  bounded reader avoids holding Python's buffered-input lock during process exit.
+- Python compilation (excluding installed vendor templates), shell syntax,
+  whitespace checks and 93 local documentation links passed.
+- Some sandbox thread/event-loop checks stalled; the unrestricted mock/offscreen
+  runs above passed. Stalled test-only processes were explicitly stopped.
+
+Native Windows `SendInput` signatures/structure sizing and balanced shortcuts,
+macOS Cmd+V/permission/lock policy, stale results, settings/focus changes,
+copy-only mode, interrupted streams and real worker pipe startup/shutdown have
+automated coverage. Native keyboard APIs are mocked on this Linux machine.
+
+The new GitHub Actions matrix targets Linux, Windows, Apple Silicon macOS and
+Intel macOS; **those jobs have not run for this unpushed change**. Native install,
+Accessibility/Windows permissions, real lock screens, target-app paste and real
+Glyph streaming must still be checked on each target OS. Other Wayland desktops
+are Copy-only in Qt; an unsupported portal is not bypassed. No signed EXE/DMG,
+mobile keyboard, firmware flash, cloud request or external deployment was made.
+
 ## 2026-10-17 — folder/package rename and project guides
 
 - Renamed the directory and Python package to **`GLYPHWHISPER`**, including worker

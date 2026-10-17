@@ -19,7 +19,7 @@ its optional AI prompt editor shares text, not audio.
 5. [Photos folder](photos/README.md) — reserved for photos to be added by the maintainer.
 6. [Workshop walkthrough: Android and web](../docs/WORKSHOP.md)
 7. [Web installers: Windows, Linux, macOS](../installation/README.md)
-8. [Glyph Whisper: Fedora desktop dictation and insertion](../GLYPHWHISPER/README.md)
+8. [Glyph Whisper: Windows/macOS/Linux desktop dictation and insertion](../GLYPHWHISPER/README.md)
 
 Current source firmware **r14** joins the network compiled into its private
 `secrets.h`. It has no setup portal or countdown. Follow the

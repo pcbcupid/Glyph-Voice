@@ -1,6 +1,6 @@
 ---
 title: "GLYPH Voice Kit"
-description: "Name your Glyph, connect over Wi-Fi and transcribe locally on Android or your computer — no Arduino IDE needed."
+description: "Explore GLYPH VOICE for Android and web, or GLYPH WHISPER for desktop dictation. Check your firmware version before setup."
 ---
 
 {/* Publication draft for learn.pcbcupid.com/guides/kits/glyph-voice.
@@ -16,6 +16,13 @@ Your words appear live and the final transcript stays available to read and copy
 
 Choose **Android** for on-phone recognition and background recording, or the
 **React web app** with a local model server on your Windows, Linux or Mac computer.
+The repository also includes **GLYPH WHISPER**, a Fedora GNOME desktop overlay that
+turns speech into a prompt and inserts it at the focused cursor without submitting.
+Its folder is `GLYPHWHISPER/`; start it with `bash GLYPHWHISPER/start.sh` after setup.
+See the maintained [three-project setup guide](https://github.com/pcbcupid/Glyph-Voice#choose-your-project)
+for [Android](https://github.com/pcbcupid/Glyph-Voice#glyph-voice-app),
+[web](https://github.com/pcbcupid/Glyph-Voice#glyph-voice-web), and
+[Whisper](https://github.com/pcbcupid/Glyph-Voice#glyph-whisper).
 No account or cloud speech service is required in local mode.
 
 ```text
@@ -23,8 +30,11 @@ Microphone → GLYPH C6 → local Wi-Fi → Android OR your computer's local mod
 ```
 
 <Note>
-  This guide describes firmware **transport-r11** and the current app/web source.
+  The board setup below describes historical firmware **transport-r11**.
   It uses manual IP connection, personal setup hotspots and no Bluetooth.
+  Current **r14** source uses compiled Wi-Fi credentials and has no setup portal
+  or countdown. Follow its [firmware instructions](https://github.com/pcbcupid/Glyph-Voice/blob/main/firmware/README.md),
+  not the r11 naming/hotspot steps below. Do not publish binaries containing private Wi-Fi credentials.
   Check release notes and the serial firmware banner: older downloads may use
   different setup screens. A website update alone does not update a board or APK.
 </Note>

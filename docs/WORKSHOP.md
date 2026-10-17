@@ -1,6 +1,13 @@
 # Workshop: one participant, one Glyph, one local server
 
-Current source builds use **Wi-Fi only and manual IP entry** on web and Android.
+**Historical r11 workshop:** the portal/naming steps on this page apply to r11,
+not the current r14 direct-Wi-Fi firmware. For a new source checkout, start with
+[the three-project README](../README.md#choose-your-project) and
+[current firmware instructions](../firmware/README.md). Web/Android operation below
+remains useful after connecting the correct board. For desktop prompt insertion,
+use [GLYPH WHISPER](../GLYPHWHISPER/README.md); it does not need a web server.
+
+These builds use **Wi-Fi only and manual IP entry** on web and Android.
 Bluetooth/radar setup and automatic discovery are removed. Keep the Android app
 disconnected during web use. Flash transport-r11 firmware before the workshop;
 updating the webpage alone cannot remove Bluetooth from an older board image.

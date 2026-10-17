@@ -1,5 +1,11 @@
 # Self-hosted local speech models
 
+This is the backend for [GLYPH VOICE web](../README.md#glyph-voice-web), one of the
+repository's [three projects](../README.md#choose-your-project). Android runs its
+own on-phone model. [GLYPH WHISPER](../GLYPHWHISPER/README.md) runs a separate native
+desktop worker and does not need this server; both computer apps can reuse the
+same extracted model files, but only one receiver can connect to a board at a time.
+
 The React app now supports **Local model** alongside its existing optional cloud mode.
 Local mode runs streaming recognition in the included Python backend on **your computer
 or server**, not in the phone's browser. Android's Java/Parakeet implementation is unchanged.

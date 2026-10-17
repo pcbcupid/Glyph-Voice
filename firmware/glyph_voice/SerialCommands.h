@@ -6,7 +6,7 @@
 // Never echo input: users sometimes paste credentials into the wrong window.
 class SerialCommands {
  public:
-  enum Command { None, Help, Status, WifiSetup, Invalid };
+  enum Command { None, Help, Status, Invalid };
   Command feed(char value) {
     if (value == '\r' || value == '\n') {
       if (discard) { clear(); return Invalid; }
@@ -18,7 +18,6 @@ class SerialCommands {
       if (!*command) result = None;
       else if (!strcmp(command, "HELP") || !strcmp(command, "?")) result = Help;
       else if (!strcmp(command, "STATUS")) result = Status;
-      else if (!strcmp(command, "WIFI SETUP")) result = WifiSetup;
       clear();
       return result;
     }

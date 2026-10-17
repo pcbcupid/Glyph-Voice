@@ -1,4 +1,11 @@
-# Glyph Voice web — foreground React app
+# GLYPH VOICE web — foreground React app
+
+[All three projects](../README.md#choose-your-project) · [Web quick start](../README.md#glyph-voice-web)
+· [Android](../README.md#glyph-voice-app) · [Glyph Whisper desktop](../README.md#glyph-whisper)
+
+This project's frontend is in `web/`, its Python backend is in `server/`, and its
+installers are in `installation/`. Run `start-web.sh` / `start-web.cmd` from the
+repository root. `GLYPHWHISPER/start.sh` launches a different, native desktop app.
 
 React + TypeScript + Vite. This is a **foreground-only web preview**, kept beside
 the working Android app. It is not yet a feature-equivalent replacement.
@@ -16,10 +23,12 @@ server, and opens the browser. Python 3.12+, Node 22.12+ and an extracted model 
 required (provided by the installer); missing project packages are installed on first run. See the
 [launcher instructions](../server/README.md#recommended-one-launcher).
 
-Board **r11** setup: serial hotspot label/password → personal GLYPH-name-suffix
-network → router credentials at http://192.168.4.1 → recording IP in Connect Glyph.
-GPIO14 blinking = no Wi-Fi IP; steady = joined, not model ready. See the
-[workshop walkthrough](../docs/WORKSHOP.md) and [browser flashing guide](../kit/FIRMWARE.md).
+Current board **r14** setup: put your Wi-Fi credentials in the private build header,
+build/flash the C6 firmware, then copy its serial recording IP into Connect Glyph.
+There is no Bluetooth, setup hotspot or startup countdown in r14. GPIO14 blinking
+= no Wi-Fi IP; steady = joined, not model ready. Follow the
+[current firmware guide](../firmware/README.md). The
+[workshop walkthrough](../docs/WORKSHOP.md) retains historical **r11** portal setup.
 
 **Local model** now runs Parakeet Unified streaming on your own Python server.
 The UI lets you browse that server's model folders and load the selected model.
@@ -68,8 +77,8 @@ it through a public tunnel or port-forward.
    compatibility. No provider account is included and no proxy is deployed.
 4. The Glyph's private IPv4 address comes from its serial output. Port defaults to
    8080. Hosted HTTPS needs the local server's configured bridge for this implementation.
-   Use transport-r8 to remove Bluetooth from the board too; protocol-v1 audio stays
-   compatible with older firmware. Close the Android connection
+   Current transport-r14 also has no Bluetooth; protocol-v1 audio stays
+   compatible with older firmware. Close Android/Whisper connections
    first: the firmware accepts only one client. Wait for **Glyph connected** before BOOT.
 5. BOOT starts recording; BOOT or **Stop recording** ends it. In cloud mode, transcript updates
    after each 15-second cloud chunk and the final tail, **not word by word**.
@@ -93,7 +102,7 @@ survive when IndexedDB commits; never rely on page-unload work to persist new da
 | Self-hosted streaming Parakeet and server model-folder picker | Wider local-model compatibility testing |
 | Optional allowlisted same-origin Glyph bridge for HTTPS/WSS | Real TLS deployment and phone/board validation |
 | Firmware v1 protocol validation, remote STOP, bounded audio and reconnect | Direct HTTPS-to-board transport without a backend |
-| Manual IP connection, remembered address and startup Wi-Fi portal instructions | Workshop network and real-device validation |
+| Manual IP connection and remembered address; older portal help may remain in the UI | Workshop network and real-device validation; use the r14 firmware guide for current board setup |
 | Opt-in cloud audio; DeepSeek/OpenAI text summaries through the local server, auto-summary on stop and cancellation | Real provider-account validation (tests use mocks) |
 | IndexedDB raw history, deletion and interruption recovery | Android history import/export/migration |
 | Clipboard and internal transcript scroll with follow-end behavior | Physical Android/iPhone/Glyph verification |

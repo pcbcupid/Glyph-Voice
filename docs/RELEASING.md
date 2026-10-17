@@ -33,6 +33,12 @@ Forks should generate their own keys and choose their own application ID.
 
 ## Artifacts
 
+**Current r14 warning:** firmware now compiles `secrets.h` credentials directly
+into the image. Do not upload personal binaries from `.tools/firmware-c6-restored/`
+or other private builds as public assets. The workshop r11 notes below are
+historical, not the current source configuration. This repo also includes the
+[GLYPH WHISPER desktop source](../GLYPHWHISPER/README.md), not a packaged desktop installer.
+
 **Workshop r11:** rebuild from the current revision; the existing v0.11.0 release
 does not automatically gain serial naming, GPIO14 status or web installers. The
 current local build is `.tools/firmware-workshop/glyph_voice.ino.merged.bin` with
@@ -55,9 +61,11 @@ configuration. The model's separate license and notices remain inside the APK.
 
 ## Publish
 
-Include `installation/`, the start-web launchers/`start.sh`, current web/server
-source and `docs/WORKSHOP.md` in the source revision/ZIP. Do not include `.tools`,
-virtual environments, node_modules, private tokens or raw model caches in source.
+Include `app/`, `core/`, `web/`, `server/`, `GLYPHWHISPER/`, `installation/`,
+the start-web launchers/`start.sh`, and the current root/project READMEs in the
+source revision/ZIP. Keep `GLYPHWHISPER/.gitignore` so its `.state`, virtual
+environment and model folders stay excluded. Do not include `.tools`, `.state`,
+virtual environments, node_modules, private tokens, transcripts or raw model caches.
 Publish the corresponding model attribution/license with redistributed model files.
 The website replacement is [docs/website/glyph-voice.mdx](website/glyph-voice.mdx),
 based on the existing [PCB Cupid kit guide](https://learn.pcbcupid.com/guides/kits/glyph-voice).

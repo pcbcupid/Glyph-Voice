@@ -24,6 +24,9 @@ int main() {
   survives(4960, 0); // Near the new budget; reserve start and end slots.
   assert(Config::FRAMES_PER_PACKET * 2 == 1280);
   assert(Config::QUEUE_PACKETS == 128);
+  assert(Config::DMA_DESCRIPTORS == 12);
+  assert(Config::QUEUE_MEMORY_BUDGET == 170 * 1024);
+  assert(Config::MIN_NETWORK_HEADROOM_MS == 5000);
   // Document the old failure instead of implying a test exercises real TCP.
   const unsigned blockedPackets = (4104 + 39) / 40;
   assert(blockedPackets > 64);

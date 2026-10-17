@@ -4,6 +4,7 @@ local.properties
 .idea/
 *.iml
 .tools/
+/models/
 .venv/
 __pycache__/
 firmware/glyph_voice/secrets.h

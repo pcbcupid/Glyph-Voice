@@ -1,4 +1,9 @@
-# Install once, then just start Glyph Voice
+# GLYPH VOICE web installation
+
+These installers are for [GLYPH VOICE web](../README.md#glyph-voice-web), not all
+three projects. For the APK use [Android instructions](../README.md#glyph-voice-app).
+For Fedora desktop dictation use [GLYPH WHISPER](../GLYPHWHISPER/README.md) and
+`bash GLYPHWHISPER/install.sh`. That app can reuse the model/runtime installed here.
 
 No Arduino IDE, Android Studio, Git, global Python or global Node is required.
 Download the project ZIP from your instructor or [GitHub → Code → Download ZIP](https://github.com/pcbcupid/Glyph-Voice).
@@ -44,7 +49,9 @@ Run the start command above and leave the terminal open. It opens
 **http://localhost:8765**. Choose **Local model**, paste the private server token
 printed in the terminal, choose the installed model folder and load it. Wait for
 model warm-up and Glyph connected before pressing BOOT. Full instructions:
-[Workshop guide](../docs/WORKSHOP.md).
+[Web quick start](../README.md#glyph-voice-web) and
+[current direct-Wi-Fi firmware](../firmware/README.md). The older
+[workshop guide](../docs/WORKSHOP.md) describes r11 board portal setup, not r14.
 
 Parakeet runs on **this computer**, not inside an iPhone browser. No internet is
 needed after preparation for local transcription; keep local Wi-Fi available.

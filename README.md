@@ -1,158 +1,314 @@
-# GLYPH VOICE
+# GLYPH VOICE + GLYPH WHISPER
 
-**Voicing your thoughts** — a PCB Cupid GLYPH C6 microphone kit, native Android app
-and self-hosted React web app.
-Click the board's BOOT button to start speaking; click again to finish. The phone
-connects to the board's manually entered IP and saves the transcript locally.
+[**GLYPH VOICE app**](#glyph-voice-app) · [**GLYPH VOICE web**](#glyph-voice-web) · [**GLYPH WHISPER**](#glyph-whisper)
 
-```text
-I2S microphone → GLYPH C6 → local Wi-Fi ┬→ Android → local Parakeet → text
-                                       └→ browser + your computer's Parakeet server → text
+**One microphone kit. Three ways to use your voice.** This repository contains
+three separate projects—not three installation steps. Pick the one you want:
+an Android transcription app, a self-hosted browser app, or a Fedora desktop
+dictation tool that inserts your words into another application's text field.
 
-Optional, separate features: cloud STT or cloud text summaries (explicit setup).
-```
+All three receive audio from a **PCB Cupid GLYPH C6 + I²S microphone** over local
+Wi-Fi. Click the board's **BOOT** button to start speaking; click again to finish.
+None uses the phone or laptop microphone.
 
-[**Kit guide**](kit/README.md) · [**Download APK and firmware**](https://github.com/pcbcupid/Glyph-Voice/releases)
-· [Circuit diagram](hardware/glyph-voice-wiring.svg) · [Firmware](firmware/README.md)
+## Choose your project
 
-**Choose your setup:** Android runs the bundled model on the phone. The
-[React web app](web/README.md) runs local Parakeet on **your own computer/server**,
-not inside the phone/iPhone browser. Web is foreground-only and does not replace
-Android's background service. AI summaries use a separate optional provider relay.
+| Project | What it does | Where local speech recognition runs | Main folders |
+| --- | --- | --- | --- |
+| [GLYPH VOICE app](#glyph-voice-app) | Live transcription, saved conversations and optional summaries on Android | On the Android phone; model bundled in the APK | [`app/`](app/), [`core/`](core/) |
+| [GLYPH VOICE web](#glyph-voice-web) | Transcription and optional summaries in a desktop/phone browser | On your own computer running the Python server—not inside the browser | [`web/`](web/), [`server/`](server/), [`installation/`](installation/) |
+| [GLYPH WHISPER](#glyph-whisper) | A small desktop overlay: dictate, optionally polish a prompt, insert it at the cursor | On the Fedora GNOME computer, directly from the board | [`GLYPHWHISPER/`](GLYPHWHISPER/) |
 
-**Current source (transport-r11): Wi-Fi only, manual IP.** Bluetooth/radar setup and
-automatic discovery have been removed from firmware, Android and web. Configure
-Wi-Fi through the startup BOOT portal, then copy the board IP from Serial Monitor
-into **Connect Glyph**. See the [workshop quick start](docs/WORKSHOP.md).
-Wait through **3...2...1** to reuse saved Wi-Fi; tap BOOT during that window for a
-new setup: USB serial asks for your board hotspot label and password, then creates
-e.g. **GLYPH-Alice-865690**. Join it and enter your router credentials in the page.
-GPIO14 **blinks without a Wi-Fi IP** and **stays on once connected**.
-The [browser flash/serial guide](kit/FIRMWARE.md#browser-only-flash-and-serial-monitor-no-arduino-ide)
-lets participants use a shared `.bin` without installing Arduino IDE.
-Build/flash the updated firmware and apps; older published binaries do not include this change.
+**Use only one receiver per board at a time.** Disconnect the Android app before
+connecting web or Whisper. Their histories and settings are separate; they do not
+sync. Android supports a foreground background service, subject to phone power
+restrictions. Web requires a visible page and awake computer. Whisper is currently
+Fedora GNOME-first—not a Windows/macOS desktop release or an iPhone app.
 
-## Get started
+[Hardware and firmware](#shared-hardware-and-firmware) · [Model files](#where-the-model-lives)
+· [Folder map](#repository-map) · [Checks and limitations](#checks-and-limitations)
 
-**Workshop participants: [start here](docs/WORKSHOP.md).** Download/extract the
-source ZIP (Git is optional), use the instructor's current firmware/APK, and follow
-the browser-only flash/serial instructions. The same firmware works for all boards;
-each participant names/configures theirs. No Arduino IDE is needed.
+## GLYPH VOICE app
 
-### Web: one installation command
+**Native Android application, written in Java.** Use this when you want the phone
+itself to receive audio, run local Parakeet, and keep your transcription available
+without a computer or Python server.
 
-Run in the extracted project folder while online:
+**Folders:** [`app/`](app/) contains the Android UI, settings and foreground service;
+[`core/`](core/) contains audio/network/speech components and host tests.
+**Requirements:** Android 8.0+, 64-bit ARM64 phone, at least 2 GB free storage, and
+enough available RAM/CPU for the local model. x86_64 builds are included for development.
 
-| Computer | Install once | Start each time |
-| --- | --- | --- |
-| Linux x86_64 | `bash installation/install.sh` | `bash start-web.sh` |
-| Windows x64 | `installation\install.cmd` | `start-web.cmd` |
-| macOS Intel/Apple Silicon | `bash installation/install-macos.command` | `bash start-web.sh` |
+### Install and use
 
-Installs **project-local Python, Node, backend/web packages and English Parakeet**.
-No Arduino tools, system PATH changes or admin privileges. Allow at least 5 GB
-storage; the model is a ~501 MB download. [Details and troubleshooting](installation/README.md).
-`bash start.sh` is also a Unix alias; the existing start-web launcher is retained.
+1. Prepare the board using [Shared hardware and firmware](#shared-hardware-and-firmware).
+2. Install a matching APK from your maintainer or [GitHub Releases](https://github.com/pcbcupid/Glyph-Voice/releases).
+   Read that release's notes: older APKs/firmware can have different setup screens.
+   To get the current source version, build it below.
+3. Join the board's Wi-Fi network, or use the phone hosting its configured hotspot.
+4. Open **GLYPH VOICE → Connect Glyph** and enter the board's serial-monitor IP,
+   optionally followed by `:8080`. This is the board IP, not the computer IP.
+5. Complete notification/background prompts. Leave speech recognition on **Local**
+   and wait for the bundled English model to prepare. No model download on the phone.
+6. Click **BOOT**, speak, then click **BOOT again**. Text updates live and remains
+   after stopping. **Stop & summarize** can also stop a recording from the app.
+7. Copy the text, revisit conversations in the left drawer, or delete them.
+   The right drawer contains summaries and settings.
 
-Start opens **http://localhost:8765**. Keep its terminal open, copy its private
-server token into Local model settings, select/load the installed model, then
-connect to your board's serial IP. Wait for readiness before BOOT. Local speech
-works without internet after preparation. The computer and foreground page must
-stay awake. Phone/iPhone LAN access needs the explicit [server setup](server/README.md#phonelan-and-optional-glyph-bridge),
-not `localhost` on the phone. One active recording per computer/server.
+Optional **Connect your API** configures DeepSeek/OpenAI text summaries. Once
+configured, clean completed recordings can be summarized automatically. This sends
+transcript text to the selected provider; it is separate from local transcription.
+Optional cloud STT uploads audio and must be selected explicitly. Local STT remains
+the default; there is no silent cloud fallback.
 
-### Android
+[Full Android guide](kit/APP.md) · [Summary behavior/privacy](docs/AI.md)
+· [Connection troubleshooting](kit/CONNECTION.md)
 
-The following steps describe current source builds. Historical release images may
-have different connection screens. For web use, follow the [workshop guide](docs/WORKSHOP.md).
+### Build the Android APK
 
-1. Wire the kit using the [connection diagram](kit/HARDWARE.md).
-2. Flash **transport-r11 firmware** using the [browser guide](kit/FIRMWARE.md).
-3. In write-capable USB serial (115200, local echo off), choose a **board hotspot
-   label/password** and confirm it. Join the printed `GLYPH-name-suffix` network
-   with that password, then open `http://192.168.4.1` and save your **router/phone
-   hotspot's** Wi-Fi details. The board checks them before saving/restarting.
-4. Leave the setup network and join your target Wi-Fi. If using that phone's own
-   hotspot, enable it immediately in **2.4 GHz / WPA2 compatibility mode**.
-5. Install the rebuilt APK. Copy the board's recording IP from Serial Monitor
-   (115200 baud), open **GLYPH VOICE → Connect Glyph**, enter the IP and connect.
-6. Complete the notification/background prompts. Local mode prepares the bundled
-   English Parakeet model on the phone, without a download.
-7. Click **BOOT** once and speak. Click again, or use **Stop & summarize**, to finish.
-
-See [connection and troubleshooting](kit/CONNECTION.md) for changing hotspots,
-reconnecting after DHCP changes, and background recording.
-
-## Optional cloud speech-to-text
-
-After installation, open the right drawer → **Speech recognition · Local / Cloud**.
-Disconnect first, enable cloud mode, then enter a full HTTPS transcription URL,
-speech model ID, and optional API key. Local mode remains the default.
-
-The endpoint must accept OpenAI-compatible multipart audio transcription requests.
-Cloud mode sends 15-second WAV chunks while recording and a final short chunk at
-stop; text updates after each response. It does not provide word-by-word realtime
-streaming. Internet, endpoint availability, and any provider charges apply.
-See [cloud setup and privacy](kit/APP.md#optional-cloud-transcription).
-
-**Summaries are separate:** the existing **Connect your API** option configures
-DeepSeek/OpenAI text summaries. Once its key is configured, clean completed
-transcripts are summarized automatically. It does not configure speech recognition.
-
-## Requirements
-
-- PCB Cupid **GLYPH C6**, compatible I2S microphone module, USB power, and short wires.
-- Android **8.0+**, **64-bit ARM64** phone (x86_64 is also included for development).
-- Local speech: at least **2 GB free storage** for APK/model preparation and enough
-  free RAM for Parakeet Unified English 0.6B INT8. Actual speed varies by phone.
-- Cloud speech: internet on the hotspot phone and a compatible provider endpoint.
-  Selecting cloud skips loading/extracting the local model; the APK still includes it.
-
-## Repository
-
-| Directory | Contents |
-| --- | --- |
-| [`app/`](app/) | Native Android UI, manual connection, settings and background service |
-| [`core/`](core/) | Audio transport, local/cloud recognition interfaces and host tests |
-| [`firmware/`](firmware/) | GLYPH C6 Arduino source and firmware host tests |
-| [`hardware/`](hardware/) | Editable SVG circuit/wiring diagram and connection table |
-| [`kit/`](kit/) | Hardware, app, firmware, connection and photo documentation |
-| [`kit/photos/`](kit/photos/) | Folder reserved for actual kit photos |
-| [`tools/`](tools/) | Pinned asset retrieval, release build and simulator tools |
-| [`installation/`](installation/) | Windows/Linux/macOS web installers and setup guide |
-| [`web/`](web/) / [`server/`](server/) | React frontend and private local-model/summary backend |
-| [`docs/WORKSHOP.md`](docs/WORKSHOP.md) | Participant walkthrough for Android and web |
-| [`docs/website/glyph-voice.mdx`](docs/website/glyph-voice.mdx) | Updated website guide, ready for maintainers to publish |
-
-## Build the app
-
-Use JDK 17, Android SDK 36, Build Tools 35.0.0 and Python 3.11+.
+From the repository root, with JDK 17, Android SDK 36, Build Tools 35.0.0 and Python 3.11+:
 
 ```sh
-git clone git@github.com:pcbcupid/Glyph-Voice.git
-cd Glyph-Voice
 python3 tools/fetch_assets.py
 ./gradlew :core:test :app:assembleDebug :app:lintDebug
 ```
 
-Windows: use `gradlew.bat`. The first build downloads dependencies. Large model
-and AAR files are **not in Git**: `fetch_assets.py` downloads pinned upstream
-artifacts, verifies SHA-256, and reproduces the bundled model archive. Installed
-release APKs already contain these assets and work offline in local mode.
-See [model provenance](docs/MODEL.md), [release build instructions](docs/RELEASING.md),
-and [third-party notices](THIRD_PARTY_NOTICES.md).
+Windows: use `gradlew.bat` instead of `./gradlew`. Android Studio can open the
+repository root as the Gradle project. Initial dependencies/model preparation
+needs internet; it does not upload speech.
 
-## Verification status
+Debug APK: **`app/build/outputs/apk/debug/app-debug.apk`** after a successful build.
+Release signing/distribution: [release guide](docs/RELEASING.md). Building Android
+does not install or start the web app or Whisper.
 
-Current **r11 workshop setup** adds personal hotspot serial configuration and the
-LED without changing the working r10 audio pipeline. Firmware build and host tests,
-installer tests, web and Android checks are separate from physical validation.
-The new browser-flash → serial naming → Wi-Fi → recording flow and native
-Windows/macOS installation still need rehearsal on workshop hardware. No board
-was reflashed for this change. See [testing](docs/TESTING.md). Historical
-[verification notes](docs/VERIFICATION.md) describe older releases, not r11 acceptance.
-Neither these docs nor the website draft publish new release binaries automatically.
+## GLYPH VOICE web
 
-Project source uses the repository's [MIT license](LICENSE). Bundled dependencies
-and the NVIDIA model retain their own licenses. No private hotspot credentials,
-API keys, or signing keystores are included in source or release assets.
+**React + TypeScript frontend and a Python local-model backend.** Use this when
+you want to transcribe in a browser. The server runs Parakeet on your computer;
+the browser displays the text. Installing the PWA does not put Parakeet inside
+the phone browser or enable background/locked-screen recording.
+
+**Folders:** [`web/`](web/) is the frontend; [`server/`](server/) is the local STT
+and optional text-summary backend; [`installation/`](installation/) supplies the
+one-time installers. The start commands below live at the **repository root**.
+
+### Install once
+
+Download/extract the **whole repository**, then open a terminal in its root folder.
+Run the installer for your computer while online:
+
+| Computer | Install once | Start each time |
+| --- | --- | --- |
+| Linux x86_64, glibc | `bash installation/install.sh` | `bash start-web.sh` |
+| Windows x64 | `installation\install.cmd` | `start-web.cmd` |
+| macOS Intel / Apple Silicon | `bash installation/install-macos.command` | `bash start-web.sh` |
+
+The installers prepare project-local Python, Node, web/backend packages and the
+English Parakeet model. No Arduino IDE or Android Studio is installed or required
+for running web. Allow at least **5 GB free disk space**; plan for **4–6 GB available
+RAM** during inference. Actual speed depends on the computer.
+See [installer requirements and troubleshooting](installation/README.md).
+
+### Start and use
+
+1. Run the start command above. It builds the frontend, starts the backend, and
+   opens **http://localhost:8765**. You do not need to run Python manually.
+   `bash start.sh` is a Unix alias for the same **web** launcher, not Whisper.
+2. Keep the terminal open. Copy its private **server access token**; this is not
+   an AI provider API key. Do not share the token.
+3. Choose **Connect Glyph**, enter your board's serial IP, then
+   **Next: speech recognition → Local model**.
+4. Enter the local server URL/token, confirm local-server audio processing, and
+   use **Choose model folder → Load this model locally**. The picker shows the
+   server computer's disk, not the phone filesystem.
+5. Wait for model warm-up and **Glyph connected**, then click BOOT to speak.
+   Click BOOT again, or **Stop & summarize**, to finish.
+6. Copy text or revisit/delete it in the conversation drawer. Optional summaries
+   are configured in the right drawer under **Connect your API**; provider keys
+   remain tab-local and must be re-entered after refresh.
+7. Keep the browser visible and the computer awake. Hiding/locking the browser
+   interrupts this foreground workflow. Use **Ctrl+C** in the launcher terminal
+   when you want to stop the server.
+
+After preparation, local transcription works with internet disconnected while
+local Wi-Fi and the server remain available. To prohibit dependency installation
+at startup: `bash start-web.sh --no-install` (Windows: `start-web.cmd --no-install`).
+
+**Phone/iPhone browser:** the default launcher is computer-local only.
+`localhost` on your phone is the phone, not your laptop. Follow the
+[LAN/HTTPS and optional Glyph bridge setup](server/README.md#phonelan-and-optional-glyph-bridge)
+to expose the server on a trusted LAN. The server computer must stay on. iPhone
+foreground use is the target; do not treat this as validated Safari/background parity.
+Do not disable browser security or expose the service with public port forwarding.
+
+[Web features and development](web/README.md) · [Server/self-hosting guide](server/README.md)
+· [Installation guide](installation/README.md)
+
+## GLYPH WHISPER
+
+**Native Python/GTK desktop dictation for Fedora GNOME.** Use this when you want
+to think aloud, turn speech into a prompt, and insert it into the text field you
+are already using—an editor, browser, or terminal application.
+
+**Folder:** [`GLYPHWHISPER/`](GLYPHWHISPER/) (uppercase; previously `voicingtheAI/`).
+It connects directly to the board and runs local Parakeet in its own worker.
+It does **not** need the web server, browser, React, Electron, or an Android phone.
+The name is Glyph Whisper; the speech model is still **Parakeet**, not OpenAI Whisper.
+
+### Prepare and launch
+
+From the repository root on Fedora GNOME:
+
+```sh
+bash GLYPHWHISPER/install.sh
+bash GLYPHWHISPER/start.sh --doctor
+bash GLYPHWHISPER/start.sh
+```
+
+The installer reuses a compatible existing project speech runtime or creates
+`GLYPHWHISPER/.venv`. It does not download the speech model. Missing Fedora GTK/portal
+packages are reported with the required package-manager command; it does not
+silently install system packages. See [desktop installation](GLYPHWHISPER/README.md#new-fedora-installation).
+
+Already prepared this checkout? Just use **`bash GLYPHWHISPER/start.sh`**.
+If you used the old folder name, update your launcher/shortcut and quit the old
+running app before starting this one. Saved settings/history move with the folder.
+
+### Dictate into another application
+
+1. Disconnect Android/web from the board, then enter its serial IP in Glyph Whisper.
+2. Under **Settings**, check the detected local model folder. Use the extracted
+   streaming model described in [Model files](#where-the-model-lives).
+3. Leave **Insert at cursor when finished** enabled and click **Connect**.
+   Approve Fedora's keyboard/clipboard permission prompt. Wait for **Ready**;
+   the setup window tucks away.
+4. Click your destination text field and leave it focused. Click **BOOT** and
+   speak. The small bottom overlay shows your words without requesting focus.
+5. Click **BOOT again**. After final transcription/prompt editing, the app sends
+   the configured paste shortcut. **It never presses Enter or submits the prompt.**
+6. Review the result before sending. If insertion is unavailable, use **Copy**.
+
+The overlay only has text, status, Copy and Settings—no Start/Stop controls.
+Choose **Settings → Paste shortcut → Ctrl+Shift+V** for terminals, or **Ctrl+V**
+for most browser/editor fields; reconnect to apply settings. Settings also contains
+History, Disconnect and Quit. Running the start command again reopens the existing
+window, rather than loading another model.
+
+Prompt modes: **Basic cleanup** is offline whitespace/punctuation cleanup, not an
+AI rewrite. **Ollama** optionally uses a separately installed local text model.
+**DeepSeek** optionally sends the completed transcript to its cloud API after
+explicit setup/consent. Speech recognition stays local in all three desktop modes.
+
+Settings/history are private local files under `GLYPHWHISPER/.state/`, excluded
+from Git. Desktop insertion is permissioned, requires an unlocked desktop, and
+depends on the focused application accepting the chosen paste shortcut.
+
+[Full desktop guide and insertion troubleshooting](GLYPHWHISPER/README.md)
+· [Desktop verification and performance limits](GLYPHWHISPER/VERIFICATION.md)
+
+## Shared hardware and firmware
+
+All three projects use the same **GLYPH C6**, compatible I²S microphone, local
+2.4 GHz Wi-Fi and protocol-v1 audio stream. The board transmits **16 kHz mono PCM16**;
+speech inference runs on the receiver, not on the board. One BOOT click starts
+recording and the next stops it. There is no fixed duration/silence cutoff, but
+finite audio buffers, CPU capacity and network faults can interrupt a recording.
+
+Current source firmware is **transport-r14: direct Wi-Fi, manual IP, C6 only**:
+
+1. Wire the kit using the [hardware guide](kit/HARDWARE.md). Power off before rewiring.
+   C6 mic pins: LR **16**, WS **17**, SD **23**, SCK **22**; BOOT **9**; LED **14**.
+2. Build/flash using [firmware/README.md](firmware/README.md). A fresh checkout
+   needs a private `firmware/glyph_voice/secrets.h` copied from `secrets.example.h`
+   with **your** Wi-Fi credentials. The maintainer's local `v60` credentials are
+   not distributed in Git. Changing networks requires rebuilding this firmware.
+3. Enable the configured 2.4 GHz/WPA2 network and power the board with BOOT released.
+   No Bluetooth, setup hotspot, naming wizard or three-second countdown runs in r14.
+4. Open Serial Monitor at **115200 baud**. Copy the `[ready]` recording address,
+   for example `192.168.1.42:8080`. Enter your actual address in the chosen project.
+   Send `STATUS` if you missed it; DHCP can change it.
+5. Connect the receiver to the same trusted network. LED blinking means no Wi-Fi
+   IP; steady means Wi-Fi joined, **not** that the speech model is ready.
+
+**Private firmware binaries contain their compiled Wi-Fi password—do not publish
+them.** Use the correct C6 image/partition settings, never a C3 image.
+The older [workshop guide](docs/WORKSHOP.md) and
+[browser-flashing walkthrough](kit/FIRMWARE.md) retain r11 setup-portal instructions
+for that historical firmware. Check the banner before following those steps;
+r14 has no setup portal. No new public binary is published by editing this source.
+
+## Where the model lives
+
+All three local STT paths use **Parakeet Unified English 0.6B INT8 streaming 1120ms**.
+The large model weights are **not on GitHub in the source tree**.
+
+| Project | Model delivery |
+| --- | --- |
+| Android | APK bundles it; extracted locally on the phone. Source builders run `python3 tools/fetch_assets.py`. |
+| Web | One-time installer downloads it to the computer; start-web reuses the selected local collection. |
+| Glyph Whisper | Reuses the existing extracted model, or choose its folder in Settings. Its desktop installer does not download weights. |
+
+Default web-installer location, also detected by Whisper:
+
+```text
+.tools/local-models/
+  sherpa-onnx-nemo-parakeet-unified-en-0.6b-int8-streaming-1120ms/
+    encoder.int8.onnx
+    decoder.int8.onnx
+    joiner.int8.onnx
+    tokens.txt
+```
+
+Keep the model's license/notices alongside it. Alternatively put a trusted, verified
+extracted model in a collection such as `models/` and select the **inner folder
+containing the four files** in Whisper. Web first selects the collection root
+via `bash start-web.sh --models-dir /absolute/path/to/models`, then picks the model
+inside the browser. Replace example paths with your actual location and quote
+paths containing spaces.
+
+For a fresh Whisper-only install, obtain and verify the model using the
+[download/checksum/extraction instructions](server/README.md#requirements-and-model-support),
+then choose that extracted folder. You do not need to run the web server to use it.
+Do not select a ZIP, GGUF, arbitrary Hugging Face directory, Parakeet TDT, or the
+non-streaming export. Initial downloads require internet; later local STT does not.
+[Model provenance/license](docs/MODEL.md) · [Third-party notices](THIRD_PARTY_NOTICES.md)
+
+## Repository map
+
+| Path | Belongs to / purpose |
+| --- | --- |
+| [`app/`](app/) + [`core/`](core/) | GLYPH VOICE Android; root Gradle files build it |
+| [`web/`](web/) | GLYPH VOICE React frontend |
+| [`server/`](server/) | Web local-model backend, optional board bridge and summary relay |
+| [`installation/`](installation/) | Web installers for Linux, Windows and macOS |
+| `start-web.sh`, `start-web.cmd`, `start.sh` | Web launchers at repository root |
+| [`GLYPHWHISPER/`](GLYPHWHISPER/) | Fedora desktop source, its own installer/launcher, tests and guide |
+| [`firmware/`](firmware/) | Shared GLYPH C6 firmware and build/connection instructions |
+| [`hardware/`](hardware/) + [`kit/`](kit/) | Wiring diagram, hardware and participant guides |
+| [`tools/`](tools/) | Model retrieval, release/build scripts, simulator and diagnostics |
+| [`docs/`](docs/) | Protocol, model, privacy, testing, releases and historical workshop docs |
+| `.tools/` | Generated local tools/models/build outputs; ignored, not supplied by Git |
+
+## Checks and limitations
+
+- **Android:** `./gradlew :core:test :app:assembleDebug :app:lintDebug`.
+  See [testing guide](docs/TESTING.md) and [historical verification](docs/VERIFICATION.md).
+- **Web/server:** follow [web checks](web/README.md#checks) and
+  [backend checks](server/README.md#checks); use the prepared Python environment.
+- **Whisper:** follow [desktop checks](GLYPHWHISPER/README.md#verification) and
+  [measured performance/remaining checks](GLYPHWHISPER/VERIFICATION.md).
+- **Firmware:** [build and host/physical checks](firmware/README.md#host-checks).
+
+Passing software checks does not establish reliable Wi-Fi, microphone wiring,
+realtime speed, iPhone compatibility, or insertion into every application.
+Native Windows/macOS web installation still needs target-machine rehearsal.
+Do a short physical BOOT → speak → BOOT test before relying on a workshop kit.
+
+Local STT sends no audio to a cloud speech provider. Explicit cloud STT uploads
+audio; optional summaries/prompt editing can send transcript text. Histories are
+local to each project, and no audio library or analytics is created by default.
+Use trusted Wi-Fi and keep provider keys, server tokens, `.state`, signing keys,
+`secrets.h` and personal firmware binaries out of commits and public downloads.
+
+Project source uses the [MIT license](LICENSE). Models and dependencies retain
+their own [licenses and notices](THIRD_PARTY_NOTICES.md).

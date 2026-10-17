@@ -1,20 +1,42 @@
-# GLYPH C6 voice firmware — transport-r11 / personal hotspot setup
+# GLYPH C6 voice firmware — transport-r14 / direct Wi-Fi
 
-Matching firmware for GLYPH VOICE Android and web, using manual IP connection.
-Bluetooth is removed entirely: no BLE initialization, advertising, pairing or
-shutdown when audio connects. UDP discovery is removed too. Configure Wi-Fi through
-the startup BOOT web portal, then copy the recording IP from USB serial. No private
-hotspot credentials are compiled in. See the [workshop guide](../docs/WORKSHOP.md).
+Shared firmware for [all three projects](../README.md#choose-your-project):
+GLYPH VOICE Android, GLYPH VOICE web, and GLYPH WHISPER desktop, using manual IP
+connection. Only one receiver can connect to the board at a time.
+The board joins one configured 2.4 GHz Wi-Fi network immediately on startup.
+There is **no setup hotspot, web portal, countdown, naming/password wizard,
+Bluetooth or automatic discovery**. Copy the recording IP from USB serial into
+the app. The old r11 workshop setup instructions do not apply to this build.
+
+This restores the original **C6 pins, I2S driver, 12 DMA buffers and 128-slot
+audio queue**, keeping the newer direct Wi-Fi connection and startup diagnostics.
+It is not an exact r11 rollback: the setup portal stays disabled. C3-only pin,
+buffer and ISR-counter changes have been removed. Android, web and desktop app
+code and the audio protocol are unchanged.
+
+This local build uses the requested `v60` hotspot. The password is in the
+Git-ignored `glyph_voice/secrets.h`, not tracked source or serial logs. Credentials
+are embedded in the compiled firmware: **do not publish/share this private binary**
+or upload it as a public release. Changing networks requires editing that private
+header and rebuilding/flashing. Existing NVS setup records are ignored, not erased.
 
 - [Kit wiring and hardware operation](../kit/HARDWARE.md)
 - [Download, flashing and first-use setup](../kit/FIRMWARE.md)
 - [Manual connection](../kit/CONNECTION.md)
 - [Audio protocol](../docs/PROTOCOL.md)
 
-**No Arduino IDE for participants:** share the merged `.bin` and follow the
-[browser flash + Serial Monitor guide](../kit/FIRMWARE.md#browser-only-flash-and-serial-monitor-no-arduino-ide).
+Browser flashing is still possible using the
+[browser flash + Serial Monitor guide](../kit/FIRMWARE.md#browser-only-flash-and-serial-monitor-no-arduino-ide),
+but skip its old hotspot-configuration steps. Only distribute a binary built with
+credentials intended to be shared with those recipients.
 
 ## Build
+
+For a fresh source checkout, copy `glyph_voice/secrets.example.h` to
+`glyph_voice/secrets.h` and set `Credentials::SSID` and `Credentials::PASSWORD`.
+Use the exact case-sensitive network name and an 8–63 byte WPA2 password. The
+private header is already configured in this local workspace. Missing credentials
+cause a build error rather than falling back to an old saved network or a portal.
 
 Use **Arduino ESP32 3.3.10**, **WebSockets by Markus Sattler 2.7.2**, board
 **Pcbcupid GLYPH C6**, **USB CDC On Boot enabled**, and **No OTA (2MB APP/2MB SPIFFS)**.
@@ -24,11 +46,34 @@ The GPIO16/17 microphone wiring conflicts with UART0, so keep USB CDC enabled.
 arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
 arduino-cli core install esp32:esp32@3.3.10 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
 arduino-cli lib install 'WebSockets@2.7.2'
-arduino-cli compile --fqbn esp32:esp32:Pcbcupid_GLYPH_C6:CDCOnBoot=cdc,PartitionScheme=no_ota --build-path .tools/firmware-release firmware/glyph_voice
+arduino-cli compile --fqbn esp32:esp32:Pcbcupid_GLYPH_C6:CDCOnBoot=cdc,PartitionScheme=no_ota --build-path .tools/firmware-c6-restored firmware/glyph_voice
 ```
 
 For Arduino IDE, open `glyph_voice/glyph_voice.ino` with all sibling headers/source
-files. Select those same settings. `secrets.h` is no longer used or required.
+files. Select those same settings. Keep your private `secrets.h` beside the sketch.
+
+### Restored C6 wiring
+
+This source targets **Pcbcupid GLYPH C6 only** and rejects other chip targets.
+These numbers are GPIO numbers, not physical header positions. Disconnect power
+before changing wiring; the temporary C3 connections must not be reused on C6.
+
+| Connection | GLYPH C6 |
+| --- | --- |
+| Mic L/R (driven LOW for left channel) | GPIO16 |
+| Mic WS | GPIO17 |
+| Mic SD | GPIO23 |
+| Mic SCK | GPIO22 |
+| BOOT (active-low) | GPIO9 |
+| Wi-Fi status LED | GPIO14 |
+
+The LED polarity still assumes **active-high**. If your LED operates in reverse,
+set `STATUS_LED_ACTIVE_HIGH` to `false` in `glyph_voice/config.h`.
+The serial boot banner and `STATUS` command print the selected chip and pin map.
+
+Keep **USB CDC On Boot → Enabled**: GPIO16/17 are used by the microphone, so do
+not start UART0/Serial0 on them. Never flash the C6 binary onto a C3. Compilation
+alone does not verify live audio, LED polarity or runtime heap on your hardware.
 
 ### If Arduino reports “Sketch too big” / maximum 1310720 bytes
 
@@ -55,40 +100,33 @@ The build produces `glyph_voice.ino.merged.bin` (complete image, flash at 0x0),
 and partition files. Release names and flashing commands are in the Kit guide.
 Prefer a normal Arduino USB upload for upgrades that should preserve saved Wi-Fi.
 A full merged image can overwrite NVS with padding even without a separate erase
-command; after flashing that image, be prepared to configure Wi-Fi again.
+command. This direct-Wi-Fi build reconnects using its compiled credentials, but
+other NVS data can still be lost; prefer a normal upload for an upgrade.
 
 ## Operation
 
-- At application startup, USB serial prints a **3 → 2 → 1** countdown. Tap BOOT
-  during those three seconds to enter the serial hotspot-naming wizard. Otherwise
-  the board connects using its latest saved credentials. A new board with no saved
-  network opens setup automatically. No audio recording starts during this window.
-- For setup, use a **write-capable** serial monitor (115200, local echo off).
-  Choose a label (1–19 ASCII letters/numbers/-/_), a private hotspot password
-  (8–63 printable ASCII characters), and confirm it. The board creates
-  **GLYPH-label-xxxxxx**, with its hardware suffix. Join using your chosen password
-  and open **http://192.168.4.1/**. Enter the **router/phone hotspot's** credentials
-  in that page, not the board hotspot's. The label is restricted to safe characters
-  and SSIDs are at most 32 bytes. There is no prompt timeout.
-  Select **Save and restart**: the board tests the network for up to 30 seconds,
-  saves only on successful connection, displays/prints its recording IP, then
-  restarts after three seconds. Leave BOOT released after restart to use that network.
-  On failure the hotspot stays available for retry and previous saved settings remain.
-  AP channel changes while joining can briefly disconnect the setup browser;
-  rejoin the same setup hotspot or check USB serial. Setup requires no internet.
-  Enter any supported 2.4 GHz personal network name; there is no hardcoded SSID.
-  WPA2 Personal is recommended. Passwordless Wi-Fi needs an explicit **Open network**
-  selection. 5 GHz-only, enterprise and captive-login networks are not supported.
-- Tap BOOT **after** firmware startup, not while powering/resetting the chip:
-  holding GPIO9 low across reset can enter the ROM flashing bootloader instead.
-  Open serial at 115200 and reset with BOOT released to see the countdown.
+- Enable the configured phone hotspot (`v60` in this private build) in
+  **2.4 GHz / WPA2 compatibility mode**, then power on the board with BOOT released.
+  No setup button sequence or serial input is required.
+- Open USB Serial Monitor at **115200**. When connected, find
+  `[ready] ANDROID / WEB: Connect Glyph -> enter <IP>:8080`.
+  Connect the computer to the same hotspot; on the hotspot-hosting phone, use the
+  board IP directly. Open one app and enter that address. Wait for the model and
+  connection to be ready, then click BOOT to speak.
+- If the hotspot is off or out of range, the board keeps retrying asynchronously
+  (automatic reconnect plus a 15-second retry). It does not shut down or open a
+  different network. After an interrupted recording, reconnect the app and click
+  BOOT again; recordings do not silently resume after a network loss.
+- BOOT has no setup/long-hold action in this build. Holding GPIO9 low across
+  power/reset can still enter the chip's ROM flashing bootloader.
 - BOOT GPIO9 is debounced click-to-toggle: click once to start, once to stop.
 - The phone can issue `STOP <recording-id>`; only a matching active ID stops capture.
 - Native I2S captures 48 kHz, 24-bit left-channel samples in 32-bit stereo slots.
   A 97-tap low-pass filter decimates to 16 kHz PCM16, with 2× saturating digital gain.
 - Audio sends as 1280-byte / 40 ms messages over `ws://<board>:8080/audio`. Final
   partial packets precede the end frame and exact 64-bit byte count.
-- Twelve 10 ms DMA blocks and 128 output packets provide bounded buffering. Genuine
+- C6 uses twelve 10 ms DMA blocks and 128 output packets. These provide bounded
+  buffering. Genuine
   sample loss, queue overflow or socket write failure interrupts instead of silently
   reporting incomplete audio as complete. No recording duration cutoff is imposed.
 - Capture and network tasks are separate. Network writes do not run in the capture
@@ -100,48 +138,53 @@ command; after flashing that image, be prepared to configure Wi-Fi again.
 - On Wi-Fi reconnect, the WebSocket server restarts and prints the current recording
   IP. Update the manually entered app address if DHCP changed it. The stable board
   label is its station MAC without separators; no discovery traffic is sent.
-- `WifiSetup.h` owns SoftAP setup, persisting credentials in NVS only after a
-  successful join. Hold BOOT for five seconds with no audio client to reconfigure,
-  or tap it during the startup countdown. HTTP setup keeps the temporary WPA2 AP
-  alive until successful save/restart. `WifiCredentials.h` preserves the existing
-  97-byte `wifi-v2` record, so saved networks survive a normal firmware upgrade.
-  `HotspotProfile.h` holds a separate 84-byte `ap-v1` record and the bounded,
-  case-preserving serial wizard. Enter can keep previous hotspot values; new
-  passwords require confirmation and are never echoed. A MAC suffix distinguishes
-  similar participant labels; the short suffix is not authentication.
-  Wi-Fi setup remains usable even if microphone initialization fails.
-- Serial at 115200 is also a bounded, nonblocking command console: **HELP**, **STATUS**,
-  **WIFI SETUP** + Enter (CR/LF/CRLF). On USB attachment, the current state is printed
-  again so opening a browser monitor after boot does not lose setup instructions.
-  `WIFI SETUP` requires no connected app and never erases the saved network. Input
-  is not echoed. **Only during the naming prompts** does serial accept board
-  hotspot credentials. Router credentials belong in the web page. CRLF cannot
-  advance two prompts; control characters/overflow reject the entire line.
-  USB output drops rather than blocking the audio sender.
-- **GPIO14 LED (active-high):** blinks 400 ms on/off without a router Wi-Fi IP;
+- Startup reports planned buffer bytes and the largest free internal RAM block,
+  then `[audio] Capture initialized; ready for app connection` on success. A startup
+  failure retains its stage/error and repeats it on `STATUS` or late USB attachment.
+  A queue-allocation failure happens before I2S initialization; it does not prove
+  a defective microphone. Total free heap is not the largest available allocation.
+- Serial is a bounded, nonblocking command console: **HELP** or **STATUS** + Enter
+  (CR/LF/CRLF). On USB attachment, idle state is printed again. Input is not echoed;
+  `WIFI SETUP` is no longer accepted. USB output drops rather than blocking audio.
+- Legacy setup headers/tests remain in the repository for reference but are not
+  included in this firmware. No HTTP/DNS setup server or Preferences store is started.
+- **Wi-Fi LED (active-high; GPIO14):** blinks 400 ms on/off without a router Wi-Fi IP;
   stays on once connected with an IP. It is not an app/model-ready or recording
   indicator. Polarity is configurable. No delays or extra capture-task work.
 
 Wi-Fi sleep is disabled. One app client is supported. There is no remote-start,
-OTA, SD audio storage, or speech model on the C6. See `config.h` for pin and buffer
+OTA, SD audio storage, or speech model on the board. See `config.h` for pin and buffer
 constants and [Hardware](../kit/HARDWARE.md) for microphone assumptions.
 
 ### Network-stall tolerance (not an unlimited outage buffer)
 
-The latest `maxSend=4104 ms` exceeds the previous 64 × 40 ms queue's 2560 ms
+Restored C6 buffer sizes:
+
+| Buffer | GLYPH C6 |
+| --- | --- |
+| Network queue slots | 128 |
+| Queue packet storage (plus FreeRTOS bookkeeping) | 167,424 bytes |
+| Network headroom, reserving two control slots | 5,040 ms |
+| I2S DMA sample storage (plus driver bookkeeping) | 46,080 bytes / 120 ms |
+
+This is **not a recording-duration limit or an added delay**. Audio is sent immediately, and recording
+continues until BOOT/app STOP unless a real transport/capture error occurs. Long
+stalls are reported instead of silently dropping audio or falsely claiming success.
+
+Historical C6 `maxSend=4104 ms` exceeds the previous 64 × 40 ms queue's 2560 ms
 capacity. `sessionDmaOverruns=0` and `maxCaptureGap=11 ms` show capture kept up;
 the sender was blocked. Good `RSSI=-39` does not prove reliable delivery or identify
 whether the router, receiver scheduling, TCP retransmission or application caused
 the pause. Earlier 1402 ms stalls exceeded the original 48 × 20 ms queue too.
 
-After BLE removal, transport-r10 uses 128 × 40 ms slots: 5120 ms total capacity,
+The C6 retains transport-r10's 128 × 40 ms slots: 5120 ms total capacity,
 about 5040 ms with two control slots reserved. This covers the reported 4104 ms
 pause if existing backlog is small. It drains up to eight
 packets per loop after the link recovers. This is headroom, **not a playback delay**:
 each packet sends as soon as available; it does not wait for the queue to fill.
 PCM remains mono 16 kHz / 16-bit, with no compression or speech samples dropped.
 
-The queue consumes 167,424 bytes (~164 KiB) of dynamically allocated RAM, 83,712
+The C6 queue consumes 167,424 bytes (~164 KiB) of dynamically allocated RAM, 83,712
 bytes more than r9 (not included in Arduino's static-RAM summary). The reported
 155,088-byte previous minimum heap suggests ~71 KB remaining with this increase,
 but that is an estimate, not a measured r10 hardware minimum. Check `[memory]` and
@@ -162,6 +205,8 @@ is used to make a failing connection look successful.
 ## Host checks
 
 ```sh
+c++ -std=c++17 -Wall -Wextra -Werror -DCONFIG_IDF_TARGET_ESP32C6=1 firmware/tests/BoardPinsTest.cpp -o /tmp/glyph-c6-pins-test
+/tmp/glyph-c6-pins-test
 c++ -std=c++17 -Wall -Wextra -Werror firmware/tests/PcmDecimatorTest.cpp -o /tmp/glyph-decimator-test
 /tmp/glyph-decimator-test
 c++ -std=c++17 -Wall -Wextra -Werror firmware/tests/StopCommandTest.cpp -o /tmp/glyph-stop-test
@@ -184,36 +229,21 @@ Compilation and host checks do not establish microphone electrical compatibility
 hotspot routing or real-time performance. This build has not been flashed or
 radio-tested here; use the [physical checks](../docs/TESTING.md) before deployment.
 
-Workshop r11 build checked on 2026-10-02: C6 build uses **1,065,944 bytes (50%)**,
-static RAM **48,836 bytes (14%)** (queue memory is additional, allocated at runtime).
-The linked image has no BLEDevice/NimBLE/controller initialization symbols.
-Not flashed to hardware here. Before the workshop verify:
+Before using the new firmware on hardware, verify:
 
-1. Saved network, no BOOT tap → countdown ends, joins saved Wi-Fi, prints recording IP.
-2. Tap BOOT during countdown → serial label/password/confirmation → unique setup
-   hotspot and web page; a continued hold
-   must not repeatedly reboot while the portal is open.
-3. Valid new settings → successful join, NVS save, automatic restart, then uses the
-   new network with no tap. Confirm a subsequent power cycle also uses it.
-4. Wrong password/unavailable network → setup stays available for correction;
-   resetting without BOOT still uses the previous saved settings.
-5. Two boards nearby → match each USB ID, hotspot suffix and page ID before setup.
-6. Verify the boot banner says `transport-r11: personal hotspot + GPIO14 Wi-Fi LED; no Bluetooth`
-   and `40ms audio / 128-slot queue`. Record several minutes
-   on the previously failing network, then stop and check `[stats]`. If it fails,
-   preserve the entire `[fault]` line, including `sessionDmaOverruns` and `maxSend`.
-7. After manual IP connection, BOOT still toggles recording and app STOP still works.
-   There should be no BLE advertising, pairing prompt or BLE shutdown log. Confirm
-   a normal firmware upgrade preserved the last saved Wi-Fi without erasing NVS.
-8. Open/reopen a browser USB monitor after startup: current setup URL/IP is printed.
-   Send `HELP`, `STATUS`, `WIFI SETUP` with LF/CRLF. Setup is refused while Android/web
-   is connected; it works after disconnect, including when saved Wi-Fi is unavailable.
-9. Explicit open-network setup works on a trusted passwordless AP; a missing password
-   without that checkbox is rejected. Protected Wi-Fi still requires its password.
-10. Flash through the browser flasher, disconnect it and open the write-capable
-    browser Serial Terminal at 115200. Complete setup without Arduino IDE. Check
-    LF/CRLF, invalid names/password confirmation, Enter-to-keep and rename/reboot.
-11. Verify GPIO14 blinking before Wi-Fi IP, steady after connection, blinking
-    again on loss. Hardware polarity and the browser USB flow still need physical
-    checks on the workshop computers. The audio capture/transport path is unchanged
-    from r10; this change does not claim to fix sustained network backpressure.
+1. Power on with the target hotspot enabled: no countdown or setup prompts;
+   the board joins it and prints its recording IP. `[pins]` matches the wiring.
+   C6 banner must show **transport-r14**, **128-slot queue**, and successful capture
+   initialization; `[memory]` should show `queuePayload=167424` and `DMA-samples=46080`.
+2. Start with the hotspot off, then enable it: the board retries and joins without
+   a reset. No `GLYPH-Setup` network should appear.
+3. Connect one app, click BOOT, speak, then stop with BOOT or the app STOP command.
+   Confirm real speech appears. Compilation alone does not establish that the mic works.
+4. Switch off the hotspot during recording: interruption is reported, LED blinks,
+   and Wi-Fi reconnects when it returns. Reconnect the app and start a new recording.
+5. `HELP` / `STATUS` recover instructions/IP without a reboot. `WIFI SETUP` is rejected.
+6. LED GPIO14 blinks before IP and stays on after IP. Verify
+   polarity physically. Record for several minutes and retain any `[fault]` logs.
+
+This restores the C6 hardware configuration; it does not establish that all
+network stalls are fixed. Audio sampling and WebSocket protocol are unchanged.

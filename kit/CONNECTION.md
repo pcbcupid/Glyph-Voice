@@ -1,7 +1,9 @@
 # Connection and troubleshooting
 
-Current **transport-r11** source uses Wi-Fi and manual IP only. Bluetooth setup,
+Current **transport-r14** source uses Wi-Fi and manual IP only. Bluetooth setup,
 radar screens and UDP discovery are removed from firmware, Android and web.
+[Choose your receiver](../README.md#choose-your-project): Android app, web app,
+or `GLYPHWHISPER/` desktop app.
 
 ## Connect in three steps
 
@@ -13,14 +15,27 @@ radar screens and UDP discovery are removed from firmware, Android and web.
 3. In Android or web, tap **Connect Glyph**, enter that address and connect.
    Prepare the local model if prompted. Wait for **Connected**, then click BOOT
    to start; click again or use **Stop & summarize** to finish.
+   In [Glyph Whisper](../GLYPHWHISPER/README.md), enter **Glyph IP address → Connect**,
+   approve insertion permission, then focus your destination text field before BOOT.
+   Use BOOT again to finish; Whisper inserts a prompt, not an app summary.
 
 Both apps remember the last entered IP, not a discoverable device identity. DHCP
 can change the address after restarting the hotspot/router: copy the latest serial
 address if reconnecting fails. Port defaults to 8080; `/audio` is added by the app.
-There is one audio client per board. Disconnect Android before using web, and close
+There is one audio client per board. Disconnect Android before using web/Whisper, and close
 other connections to the same Glyph. No Bluetooth or location permission is needed.
 
-## Configure Wi-Fi
+## Configure Wi-Fi — current r14
+
+Copy `firmware/glyph_voice/secrets.example.h` to the private `secrets.h`, enter your
+network name/password, and rebuild/flash as described in the
+[firmware guide](../firmware/README.md). Enable that 2.4 GHz/WPA2 network and power
+on with BOOT released. Read the recording IP at 115200 baud; **HELP** and **STATUS**
+work, but **WIFI SETUP** does not. There is no setup hotspot or countdown.
+Changing the network/password requires another build. Keep credential-bearing
+firmware binaries private. Existing old portal records are ignored, not erased.
+
+## Historical r11 Wi-Fi setup — not applicable to r14
 
 Reset with BOOT released and tap BOOT during the **three-second countdown**. A
 board with no saved network opens setup automatically. In a write-capable serial
@@ -57,7 +72,8 @@ LAN traffic, so an IP address is not a security boundary.
   exclude receiver scheduling, TCP retransmissions or congestion. A `4104 ms`
   stalled send exceeds the old 64-slot queue; r10 provides 128 slots (about five
   seconds) but cannot guarantee recovery from longer or repeated stalls.
-- Fresh BOOT countdown: the board restarted; inspect reset/power logs separately.
+- Fresh firmware/boot banner (or countdown on older r11): the board restarted;
+  inspect reset/power logs separately.
 - `[stream] still sending` totals increase but text stops: inspect model/server
   progress and app errors. Silence still produces PCM; it must not end capture.
 - Android uses its foreground service and background permissions. Web requires a

@@ -1,6 +1,13 @@
 # Firmware installation
 
-The **transport-r11** source includes the three-second BOOT choice, **personal
+**Version check:** current source is **r14 direct Wi-Fi**. Use
+[firmware/README.md](../firmware/README.md) to configure/build it; it has no setup
+hotspot, serial naming wizard or countdown. Its private compiled credentials must
+not be published. This page retains the **historical r11 workshop** flashing and
+portal flow. Only follow its naming/portal steps when the board banner says r11.
+[All three receiver projects](../README.md#choose-your-project) use the same board protocol.
+
+The historical **transport-r11** source includes the three-second BOOT choice, **personal
 hotspot name/password prompts over serial**, GPIO14 Wi-Fi LED, and USB commands.
 An instructor can compile it once and
 share the resulting `.bin`; participants do **not** need Arduino IDE or Python.

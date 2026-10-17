@@ -14,7 +14,7 @@ int main() {
   assert(send(parser, "  help  ") == Commands::Help);
   assert(send(parser, "?") == Commands::Help);
   assert(send(parser, "status") == Commands::Status);
-  assert(send(parser, " WiFi\tSetup ") == Commands::WifiSetup);
+  assert(send(parser, " WiFi\tSetup ") == Commands::Invalid); // No setup portal in direct-Wi-Fi builds.
   assert(send(parser, "WIFI SETUP NOW") == Commands::Invalid);
   assert(send(parser, "RESET") == Commands::Invalid); // No destructive console commands.
   assert(send(parser, "\t  ") == Commands::None);

@@ -2,15 +2,17 @@
 #include <WiFi.h>
 #include <WebSocketsServer.h>
 #include <atomic>
+#include "esp_heap_caps.h"
 #include "I2SMicrophone.h"
 #include "config.h"
 #include "StopCommand.h"
-#include "WifiSetup.h"
-#include "BootSetupWindow.h"
 #include "SerialCommands.h"
 #include "StatusLed.h"
-
-WifiSetup wifiSetup;
+#if __has_include("secrets.h")
+#include "secrets.h"
+#else
+#error "Copy secrets.example.h to secrets.h and set your Wi-Fi credentials before building."
+#endif
 
 #if !CONFIG_IDF_TARGET_ESP32C6
 #error "Select Pcbcupid GLYPH C6 (ESP32-C6), not ESP32/C3/S3."
@@ -31,8 +33,8 @@ struct Packet {
   // WebSockets can prepend its header here: no malloc/memcpy for every send.
   uint8_t frame[WEBSOCKETS_MAX_HEADER_SIZE + Config::FRAMES_PER_PACKET * 2];
 };
-// Keep the enlarged queue bounded; leave room for I2S, Wi-Fi/TCP and task stacks.
-static_assert(sizeof(Packet) * Config::QUEUE_PACKETS <= 170 * 1024, "Audio queue RAM budget exceeded");
+// Budget the actual packet struct, including WebSocket headroom and padding.
+static_assert(sizeof(Packet) * Config::QUEUE_PACKETS <= Config::QUEUE_MEMORY_BUDGET, "Audio queue RAM budget exceeded");
 
 I2SMicrophone microphone;
 WebSocketsServer socketServer(Config::PORT, "", "");
@@ -54,36 +56,106 @@ uint64_t sentBytes = 0; // Session totals must not wrap during long recordings.
 bool initialized = false;
 bool wifiConnected = false;
 bool microphoneFailureReported = false;
+const char* startupFailure = nullptr;
+esp_err_t startupError = ESP_OK;
 uint32_t lastWifiAttempt = 0;
+String boardId;
+constexpr uint32_t WIFI_RETRY_MS = 15000;
 uint32_t maxSendMs = 0;
 uint32_t lastStreamReport = 0;
 uint32_t slowSends = 0;
 uint32_t lastSlowSendReport = 0;
-constexpr char FIRMWARE_LABEL[] = "GLYPH VOICE transport-r11: personal hotspot + GPIO14 Wi-Fi LED; no Bluetooth; 40ms audio / 128-slot queue";
+constexpr char FIRMWARE_LABEL[] = "GLYPH VOICE transport-r14: restored C6 audio; direct Wi-Fi; no setup portal or Bluetooth";
+static_assert(sizeof(Credentials::SSID) > 1 && sizeof(Credentials::SSID) <= 33, "Wi-Fi SSID must contain 1-32 bytes");
+static_assert(sizeof(Credentials::PASSWORD) >= 9 && sizeof(Credentials::PASSWORD) <= 64, "Wi-Fi password must contain 8-63 bytes");
 SerialCommands serialCommands;
+void printFirmwareInfo() {
+  Serial.printf("[firmware] %s; %u ms audio / %u-slot queue\n", FIRMWARE_LABEL,
+                Config::FRAMES_PER_PACKET * 1000 / Config::SAMPLE_RATE, Config::QUEUE_PACKETS);
+  Serial.printf("[pins] chip=%s | mic LR=%d WS=%d SD=%d SCK=%d | BOOT=%d | LED=%d (%s)\n",
+                ESP.getChipModel(), Config::MIC_LR, Config::MIC_WS, Config::MIC_SD, Config::MIC_SCK,
+                Config::RECORD_BUTTON, Config::STATUS_LED,
+                Config::STATUS_LED_ACTIVE_HIGH ? "active-high" : "active-low");
+}
+
+void printAudioMemory() {
+  Serial.printf("[memory] queuePayload=%u bytes (%u slots) DMA-samples=%u bytes | heap=%u largestInternalBlock=%u minHeap=%u\n",
+                static_cast<unsigned>(sizeof(Packet) * Config::QUEUE_PACKETS), Config::QUEUE_PACKETS,
+                Config::DMA_DESCRIPTORS * Config::CAPTURE_FRAMES * 8, ESP.getFreeHeap(),
+                static_cast<unsigned>(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
+                ESP.getMinFreeHeap());
+}
+
+void printStartupFailure() {
+  if (!startupFailure) return;
+  Serial.printf("[fatal] Audio startup failed at %s: %s. Capture/server have not started\n",
+                startupFailure, esp_err_to_name(startupError));
+  printAudioMemory();
+}
+
+void failAudioStartup(const char* stage, esp_err_t error) {
+  // Retain the cause for STATUS/late USB attachment, instead of only "not ready".
+  startupFailure = stage;
+  startupError = error;
+  printStartupFailure();
+}
+
 void updateStatusLed() {
   const bool connected = WiFi.status() == WL_CONNECTED && WiFi.localIP() != IPAddress(0, 0, 0, 0);
   const bool on = statusLedOn(millis(), connected);
   digitalWrite(Config::STATUS_LED, on == Config::STATUS_LED_ACTIVE_HIGH ? HIGH : LOW);
 }
 
+const char* wifiConnectionState() {
+  switch (WiFi.status()) {
+    case WL_CONNECTED: return "associated; waiting for/check IP";
+    case WL_NO_SSID_AVAIL: return "network not found";
+    case WL_CONNECT_FAILED: return "connection failed; check hotspot credentials/security";
+    case WL_CONNECTION_LOST: return "connection lost";
+    case WL_DISCONNECTED: return "disconnected / joining";
+    case WL_IDLE_STATUS: return "starting connection";
+    default: return "Wi-Fi not ready";
+  }
+}
+
+void beginWifi() {
+  // Fixed credentials from the private build header; never load the old portal
+  // settings, create an access point, erase NVS, or block waiting for the network.
+  WiFi.persistent(false);
+  WiFi.mode(WIFI_STA);
+  WiFi.setSleep(false);
+  WiFi.setAutoReconnect(true);
+  boardId = WiFi.macAddress();
+  boardId.replace(":", "");
+  Serial.printf("[network] Joining %s. Enable the phone hotspot in 2.4 GHz / WPA2 mode. Password is never logged\n", Credentials::SSID);
+  WiFi.begin(Credentials::SSID, Credentials::PASSWORD);
+  lastWifiAttempt = millis();
+}
+
 void printSerialHelp() {
   Serial.println("[console] USB Serial Monitor: 115200 baud. Send a command with Enter / Newline (CR, LF or CRLF)");
   Serial.println("[console] HELP       - show these instructions");
-  Serial.println("[console] STATUS     - show board ID, Wi-Fi/setup state, recording address and audio state");
-  Serial.println("[console] WIFI SETUP - choose a board hotspot name/password, then open setup (disconnect Android/web first)");
-  Serial.println("[console] Or reset with BOOT released: tap BOOT during 3...2...1 for setup; do nothing to use saved Wi-Fi");
-  Serial.println("[console] BOOT held across reset enters the FLASHING bootloader, not Wi-Fi setup. Router passwords go in the setup web page only");
+  Serial.println("[console] STATUS     - show board ID, Wi-Fi state, recording address and audio state");
+  Serial.println("[console] Fixed Wi-Fi build: no setup hotspot, countdown or credential prompts");
+  Serial.println("[console] Connect the app to the printed IP, then click BOOT to start / stop recording");
+  Serial.println("[console] Leave BOOT released during power/reset; holding it then enters the flashing bootloader");
 }
 
 void printSerialStatus() {
-  Serial.printf("[firmware] %s\n", FIRMWARE_LABEL);
-  wifiSetup.printStatus();
+  printFirmwareInfo();
+  Serial.printf("[board] GLYPH-%s | ID=%s\n", boardId.substring(6).c_str(), boardId.c_str());
+  Serial.printf("[network] %s | target=%s\n", wifiConnectionState(), Credentials::SSID);
+  if (WiFi.status() == WL_CONNECTED && WiFi.localIP() != IPAddress(0, 0, 0, 0)) {
+    Serial.printf("[network] IP=%s | RSSI=%d dBm | channel=%d\n",
+                  WiFi.localIP().toString().c_str(), WiFi.RSSI(), WiFi.channel());
+    if (wifiConnected) Serial.printf("[network] Connect Glyph address: %s:%u\n", WiFi.localIP().toString().c_str(), Config::PORT);
+  }
   Serial.printf("[audio] hardware=%s | app=%s | stream=%s | sent=%llu bytes | heap=%u minHeap=%u\n",
                 initialized && !microphoneFailed.load() ? "ready" : "not ready; check fatal logs",
                 phone >= 0 ? "connected" : "not connected",
                 sendingRecording ? "recording" : "idle",
                 static_cast<unsigned long long>(sentBytes), ESP.getFreeHeap(), ESP.getMinFreeHeap());
+  printStartupFailure();
 }
 
 void pollSerialConsole() {
@@ -92,40 +164,23 @@ void pollSerialConsole() {
   if (!connected) {
     wasConnected = false;
     serialCommands.clear();
-    wifiSetup.serialDisconnected();
     return;
   }
   if (!wasConnected) {
     wasConnected = true;
-    // Browser monitors often open AFTER the boot countdown. No reset or waiting
-    // for USB is needed to recover the setup URL / current recording address.
-    Serial.println("[console] USB monitor attached. No need to reset: send HELP, STATUS or WIFI SETUP + Enter");
+    // No reset or waiting for USB is needed to recover the recording address.
+    Serial.println("[console] USB monitor attached. Send HELP or STATUS + Enter");
     if (!sendingRecording) printSerialStatus();
   }
   // Never use readStringUntil/delay/while(!Serial): live capture must keep running.
   for (unsigned i = 0; i < 32 && Serial.available(); ++i) {
     const char value = static_cast<char>(Serial.read());
-    if (wifiSetup.needsSerial()) { wifiSetup.serialByte(value); continue; }
-    // A setup-password CRLF may leave its LF after the wizard finishes. The
-    // normal command parser treats an empty newline as a harmless no-op.
     const auto command = serialCommands.feed(value);
     if (command == SerialCommands::None) continue;
     switch (command) {
       case SerialCommands::Help: printSerialHelp(); break;
       case SerialCommands::Status: printSerialStatus(); break;
-      case SerialCommands::WifiSetup:
-        if (phone >= 0 || connectedEpoch.load() != 0 || sendingRecording) {
-          Serial.println("[setup] Not changing Wi-Fi: an app is connected. Stop recording, Disconnect Glyph in Android/web, then send WIFI SETUP again");
-        } else if (wifiSetup.busy()) {
-          wifiSetup.printStatus();
-        } else {
-          Serial.println("[setup] USB requested configuration. Saved Wi-Fi is kept until new settings connect successfully");
-          socketServer.close();
-          wifiConnected = false;
-          wifiSetup.openFromSerial(value);
-        }
-        break;
-      default: Serial.println("[console] Unknown/too-long command. Send HELP + Enter. Input is never echoed; enter Wi-Fi passwords in the setup page only"); break;
+      default: Serial.println("[console] Unknown/too-long command. Send HELP or STATUS + Enter. No Wi-Fi setup in this build; input is never echoed"); break;
     }
     break; // One response per loop, with audio/socket work in between.
   }
@@ -294,7 +349,7 @@ void dropPhone(const char* reason) {
 
 void socketEvent(uint8_t client, WStype_t type, uint8_t* payload, size_t length) {
   if (type == WStype_CONNECTED) {
-    if (phone >= 0 || wifiSetup.busy() || microphoneFailed.load() ||
+    if (phone >= 0 || microphoneFailed.load() ||
         length != strlen(Config::AUDIO_PATH) || memcmp(payload, Config::AUDIO_PATH, length) != 0) {
       socketServer.disconnect(client);
       return;
@@ -356,63 +411,37 @@ bool sendPacket(Packet& packet) {
   return sent;
 }
 
-bool chooseWifiSetupAtBoot() {
-  const uint32_t began = millis();
-  BootSetupWindow window(began, digitalRead(Config::RECORD_BUTTON) == LOW);
-  unsigned lastSeconds = 0;
-  while (true) {
-    const uint32_t now = millis();
-    updateStatusLed();
-    const auto choice = window.update(now, digitalRead(Config::RECORD_BUTTON) == LOW);
-    if (choice == BootSetupWindow::ConfigureWifi) {
-      Serial.println("[boot] BOOT selected Wi-Fi setup. Release the button; continue in USB Serial Monitor...");
-      return true;
-    }
-    if (choice == BootSetupWindow::SavedWifi) {
-      Serial.println("[boot] Startup window complete; using latest saved Wi-Fi (setup if none saved)");
-      return false;
-    }
-    const unsigned seconds = (BootSetupWindow::WINDOW_MS - (now - began) + 999) / 1000;
-    if (seconds != lastSeconds) {
-      lastSeconds = seconds;
-      Serial.printf("[boot] %u... Tap BOOT now for Wi-Fi setup, or wait for saved Wi-Fi\n", seconds);
-    }
-    delay(5);
-  }
-}
-
 void setup() {
   Serial.begin(115200);  // Native USB only. Never start Serial0 on microphone pins.
-  Serial.setTxBufferSize(4096); // Room for setup instructions; never wait for a USB reader.
+  Serial.setTxBufferSize(4096); // Room for diagnostics; never wait for a USB reader.
   // CDC's default write timeout can stall the sender longer than the audio queue.
   // Prefer dropping diagnostic output when USB is congested to blocking speech.
   Serial.setTxTimeoutMs(0);
-  Serial.printf("[firmware] %s\n", FIRMWARE_LABEL);
-  Serial.println("[boot] Reset with BOOT released. Tap BOOT during the next THREE seconds for a new Wi-Fi configuration hotspot");
-  Serial.println("[boot] Do nothing to join saved Wi-Fi. No saved settings? Setup opens automatically. Send HELP later for USB/browser instructions");
+  printFirmwareInfo();
+  Serial.println("[boot] Direct Wi-Fi mode. No configuration steps. Leave BOOT released during reset");
   pinMode(Config::RECORD_BUTTON, INPUT_PULLUP);
   pinMode(Config::STATUS_LED, OUTPUT);
   updateStatusLed();
-  const bool configureWifi = chooseWifiSetupAtBoot();
-  // Setup remains reachable even if audio hardware initialization fails below.
-  wifiSetup.begin(configureWifi);
-  lastWifiAttempt = millis();
+  beginWifi();
+  printAudioMemory();
   audioQueue = xQueueCreate(Config::QUEUE_PACKETS, sizeof(Packet));
   if (!audioQueue) {
-    Serial.println("[fatal] Could not allocate audio queue; reset board");
+    failAudioStartup("audio queue allocation", ESP_ERR_NO_MEM);
     return;
   }
   const esp_err_t err = microphone.begin();
   if (err != ESP_OK) {
-    Serial.printf("[fatal] I2S initialization: %s\n", esp_err_to_name(err));
+    failAudioStartup("I2S initialization", err);
     return;
   }
   if (xTaskCreate(captureTask, "mic-capture", 6144, nullptr, Config::CAPTURE_TASK_PRIORITY, nullptr) != pdPASS) {
-    Serial.println("[fatal] Could not start capture task; reset board");
+    failAudioStartup("capture task allocation", ESP_ERR_NO_MEM);
     return;
   }
   socketServer.onEvent(socketEvent);
   initialized = true;
+  Serial.println("[audio] Capture initialized; ready for app connection");
+  printAudioMemory();
   Serial.printf("[audio] %lu Hz, PCM16 mono; BOOT GPIO%d click start / click stop\n",
                 static_cast<unsigned long>(Config::SAMPLE_RATE), Config::RECORD_BUTTON);
 }
@@ -420,12 +449,6 @@ void setup() {
 void loop() {
   updateStatusLed();
   pollSerialConsole();
-  wifiSetup.poll(phone < 0);
-  if (wifiSetup.configuring()) { delay(2); return; }
-  if (!initialized) {
-    delay(100);
-    return;
-  }
   if (microphoneFailed.load() && !microphoneFailureReported) {
     microphoneFailureReported = true;
     // Report hardware failures even when they happen before a phone connects.
@@ -435,32 +458,33 @@ void loop() {
   if (WiFi.status() != WL_CONNECTED || WiFi.localIP() == IPAddress(0, 0, 0, 0)) {
     if (wifiConnected) {
       wifiConnected = false;
-      dropPhone("Wi-Fi lost; recording stopped. Reconnecting to saved Wi-Fi/router/hotspot");
+      dropPhone("Wi-Fi lost; recording stopped. Reconnecting to configured hotspot");
       socketServer.close();
     }
-    if (!wifiSetup.busy() && millis() - lastWifiAttempt >= 15000) {
+    if (millis() - lastWifiAttempt >= WIFI_RETRY_MS) {
       lastWifiAttempt = millis();
       WiFi.reconnect();
-      Serial.printf("[network] Retrying saved Wi-Fi: %s. Check router/hotspot power, 2.4 GHz and range\n", WifiSetup::connectionState());
-      Serial.println("[network] Changed network/password? Send WIFI SETUP + Enter, or reset and TAP BOOT during the 3-second countdown. Saved settings have NOT been erased");
+      Serial.printf("[network] Retrying %s: %s. Check hotspot power, 2.4 GHz, password and range\n", Credentials::SSID, wifiConnectionState());
     }
     delay(10);
     return;
   }
+  if (!initialized) {
+    delay(100);
+    return;
+  }
   if (!wifiConnected) {
     wifiConnected = true;
+    lastWifiAttempt = millis();
     socketServer.begin();
     Serial.printf("[ready] YOUR BOARD: GLYPH-%s | ID=%s\n",
-                  wifiSetup.boardId.substring(6).c_str(), wifiSetup.boardId.c_str());
-    Serial.printf("[ready] ANDROID / WEB: Connect Glyph -> enter %s:%u (not the Wi-Fi setup address)\n",
+                  boardId.substring(6).c_str(), boardId.c_str());
+    Serial.printf("[ready] ANDROID / WEB: Connect Glyph -> enter %s:%u\n",
                   WiFi.localIP().toString().c_str(), Config::PORT);
     Serial.println("[ready] Wait for the app/model to be ready, then click BOOT to start/stop. One audio client per board.");
     Serial.printf("[ready] Wi-Fi channel=%d RSSI=%d dBm. Keep app/computer and Glyph on the same network; guest/client isolation blocks connections\n", WiFi.channel(), WiFi.RSSI());
-    Serial.println("[ready] Setup hotspot is OFF. Need the address again? Send STATUS + Enter. To change networks, disconnect app then send WIFI SETUP");
-    Serial.printf("[memory] queue=%u bytes DMA=%u bytes heap=%u minHeap=%u\n",
-                  static_cast<unsigned>(sizeof(Packet) * Config::QUEUE_PACKETS),
-                  Config::DMA_DESCRIPTORS * Config::CAPTURE_FRAMES * 8,
-                  ESP.getFreeHeap(), ESP.getMinFreeHeap());
+    Serial.println("[ready] Need the address again? Send STATUS + Enter. No setup hotspot or Bluetooth is running");
+    printAudioMemory();
     Serial.printf("[memory] Audio jitter capacity=%u ms (not a fixed delay). Longer stalls still require recovery; no audio is silently dropped\n",
                   (Config::QUEUE_PACKETS - 2) * Config::FRAMES_PER_PACKET * 1000 / Config::SAMPLE_RATE);
   }

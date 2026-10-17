@@ -1,0 +1,4 @@
+.state/
+.venv/
+models/
+__pycache__/

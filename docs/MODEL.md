@@ -1,5 +1,12 @@
 # Parakeet Unified English streaming model
 
+This model is used by [all three local speech paths](../README.md#where-the-model-lives):
+Android bundles it in the APK; web runs it in the Python server; `GLYPHWHISPER/`
+loads an extracted folder into its desktop worker. Large weights are not committed
+to Git. [Delivery, folder layout and setup](../README.md#where-the-model-lives).
+The runtime/lifecycle details below primarily describe the Android implementation;
+see each project's guide for its own host, performance and storage boundaries.
+
 The user-selected model is **nvidia/parakeet-unified-en-0.6b**, not Parakeet TDT v3.
 The APK includes sherpa-onnx's **INT8 streaming 1120ms** export, not its similarly
 named **non-streaming** export. Runtime is sherpa-onnx **1.13.8** on the phone CPU.

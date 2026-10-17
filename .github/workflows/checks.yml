@@ -72,6 +72,8 @@ jobs:
         run: ./gradlew :core:test
       - name: Firmware host regression tests
         run: |
+          c++ -std=c++17 -Wall -Wextra -Werror -DCONFIG_IDF_TARGET_ESP32C6=1 firmware/tests/BoardPinsTest.cpp -o /tmp/glyph-c6-pins-test
+          /tmp/glyph-c6-pins-test
           c++ -std=c++17 -Wall -Wextra -Werror firmware/tests/PcmDecimatorTest.cpp -o /tmp/glyph-decimator-test
           /tmp/glyph-decimator-test
           c++ -std=c++17 -Wall -Wextra -Werror firmware/tests/StopCommandTest.cpp -o /tmp/glyph-stop-test
